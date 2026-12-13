@@ -2,9 +2,13 @@ package com.example.dolar.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.OptIn
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -22,12 +26,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.FlashlightOff
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +77,7 @@ import com.example.dolar.ui.components.RateTileWidget
 import com.example.dolar.ui.components.TripleConversionList
 import com.example.dolar.ui.model.CurrencyType
 import com.example.dolar.ui.model.OfflineRatesState
+import com.example.dolar.ui.model.RateSnapshot
 import com.example.dolar.ui.model.computeConversions
 import com.example.dolar.ui.model.formatAmount
 import com.example.dolar.ui.model.formatSignedPercent
@@ -78,19 +91,25 @@ import com.google.mlkit.vision.common.InputImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToLong
 import java.util.concurrent.atomic.AtomicBoolean
+
+private data class ScanResult(val amount: Double, val currency: CurrencyType)
 
 @Composable
 fun DolarMainShell(viewModel: DolarViewModel) {
     val ratesState by viewModel.uiState.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     var currentRoute by remember { mutableStateOf(DolarRoute.RATES) }
+    var scanResult by remember { mutableStateOf<ScanResult?>(null) }
 
-    // Polling: solo en primer plano (RESUMED). P2P 60s, paralelo 5min, oficial diario (vía cache).
+    // Al arrancar y al volver a primer plano se consulta TODO fresco.
+    // Durante el uso activo: P2P 60s, paralelo 5min, oficial (cache diario).
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             viewModel.refreshAll()
@@ -116,10 +135,25 @@ fun DolarMainShell(viewModel: DolarViewModel) {
             )
         }
     ) { innerPadding ->
-        when (currentRoute) {
-            DolarRoute.RATES -> RatesScreen(rates = ratesState, contentPadding = innerPadding)
-            DolarRoute.CALCULATOR -> CalculatorScreen(rates = ratesState, contentPadding = innerPadding)
-            DolarRoute.SCAN -> ScannerScreen(rates = ratesState, viewModel = viewModel, contentPadding = innerPadding)
+        val result = scanResult
+        if (result != null) {
+            ScanResultScreen(
+                amount = result.amount,
+                currency = result.currency,
+                rates = ratesState,
+                onBack = { scanResult = null },
+                contentPadding = innerPadding
+            )
+        } else {
+            when (currentRoute) {
+                DolarRoute.RATES -> RatesScreen(rates = ratesState, contentPadding = innerPadding)
+                DolarRoute.CALCULATOR -> RatesScreen(rates = ratesState, contentPadding = innerPadding)
+                DolarRoute.SCAN -> ScannerScreen(
+                    viewModel = viewModel,
+                    onConfirm = { amount, currency -> scanResult = ScanResult(amount, currency) },
+                    contentPadding = innerPadding
+                )
+            }
         }
     }
 }
@@ -131,6 +165,27 @@ fun RatesScreen(
 ) {
     val colors = DolarTheme.colors
     val spacing = DolarTheme.spacing
+
+    if (!rates.hasData()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.background)
+                .padding(contentPadding),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = colors.officialAccent)
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Consultando tasas…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant
+                )
+            }
+        }
+        return
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -162,13 +217,11 @@ fun RatesScreen(
             }
         }
 
+        item { HeroRateCard(parallel = rates.dollarParallel) }
+
         if (rates.dollarOfficial != null || rates.dollarParallel != null) {
             item {
-                Text(
-                    text = "Dólar (USD)",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.onBackground
-                )
+                SectionTitle("Dólar (USD)")
                 Spacer(modifier = Modifier.height(spacing.sm))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -197,11 +250,7 @@ fun RatesScreen(
 
         if (rates.euroOfficial != null || rates.euroParallel != null) {
             item {
-                Text(
-                    text = "Euro (EUR)",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.onBackground
-                )
+                SectionTitle("Euro (EUR)")
                 Spacer(modifier = Modifier.height(spacing.sm))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -229,8 +278,81 @@ fun RatesScreen(
         }
 
         rates.p2pMarket?.let { market ->
-            item {
-                P2pMarketWidget(market = market)
+            item { P2pMarketWidget(market = market) }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    val colors = DolarTheme.colors
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        color = colors.onBackground
+    )
+}
+
+@Composable
+private fun HeroRateCard(parallel: RateSnapshot?) {
+    val colors = DolarTheme.colors
+    val spacing = DolarTheme.spacing
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = colors.surface,
+        shadowElevation = 1.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, colors.border, RoundedCornerShape(24.dp))
+                .padding(spacing.lg)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.TrendingUp,
+                    contentDescription = null,
+                    tint = colors.parallelAccent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Dólar paralelo",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = parallel?.let { formatVes(it.averageVes) } ?: "—",
+                style = HeroAmountStyle,
+                color = colors.onSurface
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                parallel?.gapPercent?.let { gap ->
+                    Text(
+                        text = "Brecha ${formatSignedPercent(gap)} vs BCV",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onParallelContainer,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(colors.parallelContainer)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Text(
+                    text = "Act. ${parallel?.updatedAtLabel ?: "—"}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant
+                )
             }
         }
     }
@@ -407,8 +529,8 @@ fun CalculatorScreen(
 
 @Composable
 fun ScannerScreen(
-    rates: OfflineRatesState,
     viewModel: DolarViewModel,
+    onConfirm: (Double, CurrencyType) -> Unit,
     contentPadding: PaddingValues = PaddingValues()
 ) {
     val colors = DolarTheme.colors
@@ -426,12 +548,7 @@ fun ScannerScreen(
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasCameraPermission = granted
     }
-
-    val targetCurrency = if (scannedCurrency == CurrencyType.VES) CurrencyType.USD else CurrencyType.VES
-    val conversions = remember(detectedAmount, scannedCurrency, rates) {
-        detectedAmount?.let { computeConversions(it, scannedCurrency.toDomain(), targetCurrency.toDomain(), rates) }
-            ?: emptyList()
-    }
+    var torchEnabled by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -451,24 +568,31 @@ fun ScannerScreen(
                 style = MaterialTheme.typography.headlineSmall,
                 color = Color.White
             )
+            IconButton(onClick = { torchEnabled = !torchEnabled }) {
+                Icon(
+                    imageVector = if (torchEnabled) Icons.Rounded.FlashlightOn else Icons.Outlined.FlashlightOff,
+                    contentDescription = "Linterna",
+                    tint = if (torchEnabled) colors.parallelAccent else Color.White.copy(alpha = 0.75f)
+                )
+            }
         }
 
-        // Viewfinder con cámara + selector de moneda + monto detectado
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.5f),
+                .weight(1f),
             contentAlignment = Alignment.Center
         ) {
             if (hasCameraPermission) {
                 CameraPreview(
                     recognizer = viewModel::recognize,
                     onAmountDetected = { detectedAmount = it },
+                    torchEnabled = torchEnabled,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
                 Text(
-                    text = "Permiso de cámara requerido",
+                    text = "Activar permiso de cámara",
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White,
                     modifier = Modifier
@@ -525,53 +649,139 @@ fun ScannerScreen(
             }
         }
 
-        // Panel inferior de resultados
-        Surface(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.5f),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            color = colors.background
+                .padding(horizontal = spacing.lg, vertical = spacing.md)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = spacing.lg, vertical = spacing.md),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm)
+            Button(
+                onClick = { detectedAmount?.let { onConfirm(it, scannedCurrency) } },
+                enabled = detectedAmount != null,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.scannerButtonBg,
+                    contentColor = colors.scannerButtonFg,
+                    disabledContainerColor = Color.White.copy(alpha = 0.12f),
+                    disabledContentColor = Color.White.copy(alpha = 0.5f)
+                ),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Resultado del escaneo",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.onBackground
+                    text = if (detectedAmount != null) "Convertir" else "Apunta a un monto",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
                 )
-                if (conversions.isEmpty()) {
-                    Text(
-                        text = "Apunta la cámara a un monto para convertirlo.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant
-                    )
-                }
-                TripleConversionList(items = conversions)
             }
         }
     }
 }
 
 @Composable
+fun ScanResultScreen(
+    amount: Double,
+    currency: CurrencyType,
+    rates: OfflineRatesState,
+    onBack: () -> Unit,
+    contentPadding: PaddingValues = PaddingValues()
+) {
+    val colors = DolarTheme.colors
+    val spacing = DolarTheme.spacing
+
+    val target = if (currency == CurrencyType.VES) CurrencyType.USD else CurrencyType.VES
+    val conversions = remember(amount, currency, rates) {
+        computeConversions(amount, currency.toDomain(), target.toDomain(), rates)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.lg, vertical = spacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Volver a escanear",
+                    tint = colors.onBackground
+                )
+            }
+            Text(
+                text = "Resultado",
+                style = MaterialTheme.typography.headlineSmall,
+                color = colors.onBackground
+            )
+        }
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.lg),
+            shape = RoundedCornerShape(20.dp),
+            color = colors.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, colors.border, RoundedCornerShape(20.dp))
+                    .padding(spacing.lg),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Monto escaneado",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = formatAmount(amount, currency),
+                    style = HeroAmountStyle,
+                    color = colors.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Equivalencia en ${target.label}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.lg)
+        ) {
+            TripleConversionList(items = conversions)
+        }
+    }
+}
+
+@OptIn(ExperimentalGetImage::class)
+@Composable
 private fun CameraPreview(
     recognizer: suspend (InputImage) -> Double?,
     onAmountDetected: (Double) -> Unit,
+    torchEnabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context) }
+    val cameraRef = remember { mutableStateOf<Camera?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         val executor = ContextCompat.getMainExecutor(context)
         val analysisScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val processing = AtomicBoolean(false)
+        var lastEmitted: Long? = null
         var bound = false
 
         cameraProviderFuture.addListener({
@@ -579,6 +789,7 @@ private fun CameraPreview(
                 val cameraProvider = cameraProviderFuture.get()
                 val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                 val analysis = ImageAnalysis.Builder()
+                    .setTargetResolution(Size(1280, 720))
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
 
@@ -597,7 +808,11 @@ private fun CameraPreview(
                     analysisScope.launch {
                         try {
                             recognizer(inputImage)?.let { amount ->
-                                withContext(Dispatchers.Main) { onAmountDetected(amount) }
+                                val rounded = (amount * 100).roundToLong()
+                                if (rounded != lastEmitted) {
+                                    withContext(Dispatchers.Main) { onAmountDetected(amount) }
+                                    lastEmitted = rounded
+                                }
                             }
                         } finally {
                             processing.set(false)
@@ -607,7 +822,7 @@ private fun CameraPreview(
                 }
 
                 cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(
+                cameraRef.value = cameraProvider.bindToLifecycle(
                     lifecycleOwner,
                     CameraSelector.DEFAULT_BACK_CAMERA,
                     preview,
@@ -623,6 +838,10 @@ private fun CameraPreview(
             }
             analysisScope.cancel()
         }
+    }
+
+    LaunchedEffect(torchEnabled) {
+        runCatching { cameraRef.value?.cameraControl?.enableTorch(torchEnabled) }
     }
 
     AndroidView(factory = { previewView }, modifier = modifier)

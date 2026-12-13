@@ -55,7 +55,11 @@ data class OfflineRatesState(
     val euroOfficial: RateSnapshot? = null,
     val euroParallel: RateSnapshot? = null,
     val p2pMarket: P2pMarketSnapshot? = null
-)
+) {
+    fun hasData(): Boolean =
+        dollarOfficial != null || dollarParallel != null ||
+            euroOfficial != null || euroParallel != null || p2pMarket != null
+}
 
 data class ConversionItem(
     val kind: RateKind,

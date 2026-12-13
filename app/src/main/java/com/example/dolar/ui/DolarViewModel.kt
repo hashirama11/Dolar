@@ -1,7 +1,6 @@
 package com.example.dolar.ui
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.example.dolar.data.AmountRecognizer
 import com.example.dolar.domain.BrechaCalculator
 import com.example.dolar.domain.DolarApiRepository
@@ -18,7 +17,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
@@ -37,12 +35,9 @@ class DolarViewModel @Inject constructor(
     private var eurParalelo: DolarApiRate? = null
     private var p2p: UsdtRatesResponse? = null
 
-    init {
-        viewModelScope.launch { refreshAll() }
-    }
-
+    /** Consulta todas las fuentes (forzando el oficial). Se llama al arrancar y al volver a primer plano. */
     suspend fun refreshAll() {
-        refreshOficialInternal()
+        refreshOficialInternal(force = true)
         refreshParaleloInternal()
         refreshP2PInternal()
         publish()
@@ -58,16 +53,17 @@ class DolarViewModel @Inject constructor(
         publish()
     }
 
+    /** Solo durante uso activo: usa el cache diario del oficial. */
     suspend fun refreshOficial() {
-        refreshOficialInternal()
+        refreshOficialInternal(force = false)
         publish()
     }
 
     suspend fun recognize(image: InputImage): Double? = amountRecognizer.recognize(image)
 
-    private suspend fun refreshOficialInternal() {
-        usdOficial = runCatching { dolarApiRepository.getDolarOficial() }.getOrNull() ?: usdOficial
-        eurOficial = runCatching { dolarApiRepository.getEuroOficial() }.getOrNull() ?: eurOficial
+    private suspend fun refreshOficialInternal(force: Boolean) {
+        usdOficial = runCatching { dolarApiRepository.getDolarOficial(force) }.getOrNull() ?: usdOficial
+        eurOficial = runCatching { dolarApiRepository.getEuroOficial(force) }.getOrNull() ?: eurOficial
     }
 
     private suspend fun refreshParaleloInternal() {

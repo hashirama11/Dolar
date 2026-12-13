@@ -113,12 +113,7 @@ fun CentralScannerBottomBar(
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                SideNavDestination(
-                    destination = DolarRoute.CALCULATOR,
-                    selected = currentRoute == DolarRoute.CALCULATOR,
-                    onClick = { onSelectRoute(DolarRoute.CALCULATOR) },
-                    modifier = Modifier.weight(1f)
-                )
+                Spacer(modifier = Modifier.weight(1f))
             }
         }
 

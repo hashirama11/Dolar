@@ -43,7 +43,7 @@ dolar/
 │     ├─ model/RateModels.kt     — CurrencyType, OfflineRatesState, ConversionItem, mapeadores
 │     ├─ components/DolarComponents.kt — RateTileWidget, P2pMarketWidget, TripleConversionList…
 │     ├─ navigation/DolarNavigation.kt — DolarRoute + CentralScannerBottomBar (3 atajos)
-│     ├─ screens/DolarScreens.kt — DolarMainShell, RatesScreen, CalculatorScreen, ScannerScreen
+│     ├─ screens/DolarScreens.kt — DolarMainShell, RatesScreen, CalculatorScreen, ScannerScreen, ScanResultScreen
 │     └─ theme/                  — DolarAppTheme (light/dark) + Color/Shape/Type
 ├─ app/build.gradle.kts          — AGP 9.5.3, Kotlin 2.2.10, Hilt/KSP/DataStore/MLKit/CameraX
 └─ gradle/libs.versions.toml     — Catálogo de versiones
@@ -51,14 +51,17 @@ dolar/
 
 ## Flujo de datos (tasas)
 
-1. `DolarViewModel` consulta: oficial (1/día, cache `fetchedToday`), paralelo (5 min), P2P (60 s).
+1. `DolarViewModel` consulta TODO fresco al arrancar/volver a primer plano (oficial forzado con `force=true`).
+   Durante uso activo: oficial (cache diario), paralelo (5 min), P2P (60 s).
 2. Los repos hacen fallback offline (sirven el último persistido; excepción booleana si no hay).
 3. `DolarViewModel` mapea a `OfflineRatesState` (con brechas calculadas localmente).
 
 ## Escaneo + conversión (offline)
 
-1. `ScannerScreen` usa CameraX + `AmountRecognizer` (ML Kit bundled) → monto.
-2. `CalculatorScreen`/`ScannerScreen` convierten con `AmountConverter` (VES/USD/EUR)
+1. `ScannerScreen` usa CameraX + `AmountRecognizer` (ML Kit bundled) → monto, con
+   estabilización (emite solo si se repite) y bloque de texto más cercano al centro.
+2. Al confirmar → `ScanResultScreen` (pantalla de resultado) con las conversiones.
+3. `CalculatorScreen`/`ScanResultScreen` convierten con `AmountConverter` (VES/USD/EUR)
    vía `computeConversions` (mapeador de `RateModels`).
 3. P2P: USD→VES `max(buyRate)`; VES→USD `min(sellRate)`. Oficial/paralelo: `promedio`.
 

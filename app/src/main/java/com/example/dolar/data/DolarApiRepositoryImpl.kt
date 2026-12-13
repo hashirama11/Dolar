@@ -14,9 +14,9 @@ class DolarApiRepositoryImpl @Inject constructor(
     override suspend fun isAvailable(): Boolean =
         runCatching { service.getEstado().estado == "Disponible" }.getOrDefault(false)
 
-    // Oficial: se consulta una vez al día; si ya se consultó hoy, se sirve el cache.
-    override suspend fun getDolarOficial(): DolarApiRate {
-        if (store.dolarOficialFetchedToday()) {
+    // Oficial: cache diario salvo que se pida forzado (arranque/foreground).
+    override suspend fun getDolarOficial(force: Boolean): DolarApiRate {
+        if (!force && store.dolarOficialFetchedToday()) {
             store.readDolarOficial()?.let { return it }
         }
         return try {
@@ -35,8 +35,8 @@ class DolarApiRepositoryImpl @Inject constructor(
                 ?: throw DolarApiUnavailableException().also { it.initCause(e) }
         }
 
-    override suspend fun getEuroOficial(): DolarApiRate {
-        if (store.euroOficialFetchedToday()) {
+    override suspend fun getEuroOficial(force: Boolean): DolarApiRate {
+        if (!force && store.euroOficialFetchedToday()) {
             store.readEuroOficial()?.let { return it }
         }
         return try {
