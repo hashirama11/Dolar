@@ -6,6 +6,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ExchangeRate(
     @SerialName("buy_rate") val buyRate: Double,
-    @SerialName("sell_rate") val sellRate: Double,
-    val spread: Double
+    @SerialName("sell_rate") val sellRate: Double
 )

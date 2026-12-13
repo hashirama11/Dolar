@@ -6,7 +6,11 @@ interface DolarApiRepository {
 
     suspend fun isAvailable(): Boolean
 
-    suspend fun getDolares(): List<DolarApiRate>
+    suspend fun getDolarOficial(): DolarApiRate
 
-    suspend fun getEuros(): List<DolarApiRate>
+    suspend fun getDolarParalelo(): DolarApiRate
+
+    suspend fun getEuroOficial(): DolarApiRate
+
+    suspend fun getEuroParalelo(): DolarApiRate
 }

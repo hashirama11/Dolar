@@ -5,6 +5,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class UsdtRatesResponse(
     val success: Boolean,
-    val data: RatesData,
-    val meta: MetaData
+    val data: RatesData
 )

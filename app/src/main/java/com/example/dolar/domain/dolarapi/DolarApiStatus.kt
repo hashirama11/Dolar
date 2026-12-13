@@ -4,6 +4,5 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class DolarApiStatus(
-    val estado: String,
-    val aleatorio: Int
+    val estado: String
 )

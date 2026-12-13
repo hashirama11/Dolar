@@ -7,23 +7,51 @@ import com.example.dolar.domain.dolarapi.DolarApiService
 import javax.inject.Inject
 
 class DolarApiRepositoryImpl @Inject constructor(
-    private val service: DolarApiService
+    private val service: DolarApiService,
+    private val store: LocalRatesStore
 ) : DolarApiRepository {
 
     override suspend fun isAvailable(): Boolean =
         runCatching { service.getEstado().estado == "Disponible" }.getOrDefault(false)
 
-    override suspend fun getDolares(): List<DolarApiRate> =
-        try {
-            service.getDolares()
+    // Oficial: se consulta una vez al día; si ya se consultó hoy, se sirve el cache.
+    override suspend fun getDolarOficial(): DolarApiRate {
+        if (store.dolarOficialFetchedToday()) {
+            store.readDolarOficial()?.let { return it }
+        }
+        return try {
+            service.getDolarOficial().also { store.saveDolarOficial(it) }
         } catch (e: Exception) {
-            throw DolarApiUnavailableException().also { it.initCause(e) }
+            store.readDolarOficial()
+                ?: throw DolarApiUnavailableException().also { it.initCause(e) }
+        }
+    }
+
+    override suspend fun getDolarParalelo(): DolarApiRate =
+        try {
+            service.getDolarParalelo().also { store.saveDolarParalelo(it) }
+        } catch (e: Exception) {
+            store.readDolarParalelo()
+                ?: throw DolarApiUnavailableException().also { it.initCause(e) }
         }
 
-    override suspend fun getEuros(): List<DolarApiRate> =
-        try {
-            service.getEuros()
+    override suspend fun getEuroOficial(): DolarApiRate {
+        if (store.euroOficialFetchedToday()) {
+            store.readEuroOficial()?.let { return it }
+        }
+        return try {
+            service.getEuroOficial().also { store.saveEuroOficial(it) }
         } catch (e: Exception) {
-            throw DolarApiUnavailableException().also { it.initCause(e) }
+            store.readEuroOficial()
+                ?: throw DolarApiUnavailableException().also { it.initCause(e) }
+        }
+    }
+
+    override suspend fun getEuroParalelo(): DolarApiRate =
+        try {
+            service.getEuroParalelo().also { store.saveEuroParalelo(it) }
+        } catch (e: Exception) {
+            store.readEuroParalelo()
+                ?: throw DolarApiUnavailableException().also { it.initCause(e) }
         }
 }

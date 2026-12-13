@@ -2,7 +2,7 @@
 
 App Android (Kotlin + Jetpack Compose) que muestra tasas en Venezuela.
 Dos fuentes: `ve.dolarapi.com` (dólar/euro oficial y paralelo) y `usdt.com.ve`
-(P2P Binance/Bybit + BCV). Arquitectura: MVVM + Repository + Hilt.
+(P2P Binance/Bybit + BCV). Arquitectura: MVVM + Repository + Hilt + DataStore.
 
 ## Árbol
 
@@ -13,72 +13,60 @@ dolar/
 │  ├─ MainActivity.kt            — Host Compose; crea ViewModel y muestra RatesScreen
 │  ├─ di/
 │  │  ├─ NetworkModule.kt        — Json/OkHttp(timeouts) + 2 Retrofit (@Named) + 2 services
+│  │  ├─ DataStoreModule.kt      — DataStore<Preferences> (persistencia local "rates")
 │  │  └─ RepositoryModule.kt     — @Binds de los 3 repos (Rate/DolarApi/UsdtCom)
 │  ├─ domain/
 │  │  ├─ RateRepository.kt       — Interfaz agregadora; contrato que consume la UI
-│  │  ├─ DolarApiRepository.kt   — Interfaz: isAvailable() + dolares + euros
+│  │  ├─ DolarApiRepository.kt   — Interfaz: estado + oficial/paralelo (dólar y euro)
 │  │  ├─ UsdtComRepository.kt    — Interfaz: tasas P2P de usdt.com.ve
+│  │  ├─ BrechaCalculator.kt     — Brecha local ((valor-base)/base)*100
 │  │  ├─ SourceUnavailableException.kt — Excepciones con booleano isAvailable
 │  │  ├─ dolarapi/
-│  │  │  ├─ DolarApiService.kt   — Retrofit @GET v1/estado|dolares|euros
-│  │  │  ├─ DolarApiStatus.kt    — { estado, aleatorio }
-│  │  │  └─ DolarApiRate.kt      — { moneda, fuente, nombre, compra?, venta?, promedio, fecha }
+│  │  │  ├─ DolarApiService.kt   — Retrofit @GET estado + 4 endpoints individuales
+│  │  │  ├─ DolarApiStatus.kt    — { estado }
+│  │  │  └─ DolarApiRate.kt      — { nombre, promedio, fechaActualizacion }
 │  │  └─ usdtcom/
 │  │     ├─ UsdtApiService.kt    — Retrofit @GET api/v1/rates/current
-│  │     ├─ UsdtRatesResponse.kt — Envoltorio success/data/meta
-│  │     ├─ RatesData.kt         — Modelo binance/bybit/bcv/best
-│  │     ├─ ExchangeRate.kt      — buy/sell/spread
-│  │     ├─ BestRate.kt          — Mejor tasa (source, buy_rate)
-│  │     ├─ BcvRate.kt           — Tasa oficial BCV
-│  │     └─ MetaData.kt          — Metadatos
+│  │     ├─ UsdtRatesResponse.kt — { success, data }
+│  │     ├─ RatesData.kt         — { binance, bybit, bcv, capturedAt }
+│  │     ├─ ExchangeRate.kt      — { buyRate, sellRate }
+│  │     └─ BcvRate.kt           — { rate }
 │  ├─ data/
-│  │  ├─ RateRepositoryImpl.kt   — Orquestador: valida DolarApi y une ambas fuentes
-│  │  ├─ DolarApiRepositoryImpl.kt — Estado (boolean) + dolares/euros
-│  │  └─ UsdtComRepositoryImpl.kt  — P2P + BCV de usdt.com.ve
+│  │  ├─ RateRepositoryImpl.kt   — Agregador (hoy delega en P2P; TODO coordinador)
+│  │  ├─ DolarApiRepositoryImpl.kt — Oficial (1/día) + paralelo (5 min) + fallback offline
+│  │  ├─ UsdtComRepositoryImpl.kt  — P2P + fallback offline
+│  │  └─ LocalRatesStore.kt      — DataStore: oficial (1+día) y actual+anterior (P2P/paralelo)
 │  └─ ui/
-│     ├─ compose/
-│     │  ├─ RatesViewModel.kt    — StateFlow; inyecta RateRepository; polling 60s
-│     │  ├─ RatesUiState.kt      — sealed Loading/Success/Error
-│     │  ├─ RatesScreen.kt       — Colecta uiState; elige Loading/Error/Success
-│     │  ├─ AppHeader.kt         — Header; onRefresh
-│     │  ├─ HeroRateDisplay.kt   — Tasa principal + brecha
-│     │  ├─ MarketRatesSection.kt— Filas Binance/Bybit/BCV (MarketRow)
-│     │  ├─ CalculatorWidget.kt  — USDT→VES
-│     │  ├─ Icons.kt             — Iconos Canvas
-│     │  └─ RateFormatters.kt    — formatVes/formatSignedPercent
+│     ├─ compose/                — RatesViewModel, RatesScreen, etc. (se rehará)
 │     └─ theme/
-├─ app/build.gradle.kts          — AGP 9.5.3, Kotlin 2.2.10, Hilt/KSP
+├─ app/build.gradle.kts          — AGP 9.5.3, Kotlin 2.2.10, Hilt/KSP/DataStore
 └─ gradle/libs.versions.toml     — Catálogo de versiones
 ```
 
 ## Cómo se relacionan las piezas
 
-**Flujo de datos (lectura):**
-`RatesScreen` → `RatesViewModel` → `RateRepository.getCurrentRates()` →
-`RateRepositoryImpl` (orquestador):
-1. `DolarApiRepository.isAvailable()` → booleano (`estado == "Disponible"`).
-2. Si disponible → `getDolares()` + `getEuros()` en paralelo (aún no se exponen a la UI).
-3. `UsdtComRepository.getCurrentRates()` → P2P + BCV.
-4. Retorna el contrato usdt (la UI todavía no consume DolarApi).
+**Cadencia de consulta (scheduler diferido):**
+- Oficial (dólar BCV + euro): **1 vez/día** (el repo chequea `fetchedToday` y sirve cache).
+- Paralelo (dólar + euro): **cada 5 min** (polling lento).
+- P2P (usdt): **cada 60 s** (foreground).
 
-**Cableado Hilt (quién crea a quién):**
-- `NetworkModule` provee dos `Retrofit` (@Named "dolarapi" / "usdtcom"), un `OkHttpClient`
-  con timeouts y los dos services (`DolarApiService`, `UsdtApiService`).
-- `RepositoryModule` (@Binds) inyecta los 3 impl donde se piden sus interfaces.
-- `RatesViewModel` (@HiltViewModel) recibe `RateRepository`; `MainActivity` lo obtiene con `by viewModels()`.
+**Persistencia (DataStore Preferences, JSON):**
+- Oficial: 1 valor + fecha "hoy".
+- P2P y paralelo: ventana rodante de 2 (actual + anterior); el último queda como actual para offline.
+- Al fallar la red, el repo sirve el último persistido; sin cache lanza la excepción booleana.
 
-**Contrato de capas:**
-- `domain` define **qué** (interfaces y modelos) y no conoce HTTP.
-- `data` define **cómo** (Retrofit vía los services, implementación del contrato).
-- `ui` solo habla con `domain` (vía `RateRepository`).
-- `di` es el único punto que conoce todas las capas y las ensambla.
+**Brecha local:** `BrechaCalculator.porcentaje(valor, base)` contra la tasa oficial; se elimina `brecha_pct` de la API.
 
-**Ciclo de vida de la pantalla:**
-`RatesScreen` usa `repeatOnLifecycle(RESUMED)` → refresca cada 60s y al volver a primer plano; el `fetchJob` del VM evita refrescos concurrentes.
+**Cableado Hilt:**
+- `NetworkModule` provee 2 `Retrofit` (@Named), `Json`, `OkHttpClient` con timeouts y 2 services.
+- `DataStoreModule` provee `DataStore<Preferences>`.
+- `RepositoryModule` (@Binds) une los 3 impl a sus interfaces.
 
 ## Deuda conocida
 
 1. Retrofit `*ApiService` viven en `domain/*/` — filtración de capa; idealmente en `data`.
-2. `RateRepositoryImpl` obtiene dólar/euro de DolarApi pero aún no los expone (TODO fase UI: modelo agregado + fallback oficial + brecha).
-3. `README.md` desactualizado: menciona `ve.dolarapi.com`, Room y WorkManager.
-4. Strings hardcodeados en composables (no en `strings.xml`); tests solo los de plantilla.
+2. `RateRepositoryImpl` aún no combina oficial+paralelo+P2P ni calcula brecha (TODO fase coordinador).
+3. Scheduler (60s/5min/diario) + Activity/UI: pendiente de implementar.
+4. UI (`RatesUiState`/`RatesScreen`) sin compilar: referencia `RatesData`/`BestRate`/`brechaPct` antiguos; se rehará.
+5. `README.md` desactualizado.
+6. Strings hardcodeados en composables; tests solo los de plantilla.

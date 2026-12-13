@@ -8,7 +8,5 @@ data class RatesData(
     val binance: ExchangeRate,
     val bybit: ExchangeRate,
     val bcv: BcvRate,
-    val best: BestRate,
-    @SerialName("brecha_pct") val brechaPct: Double,
     @SerialName("captured_at") val capturedAt: String
 )

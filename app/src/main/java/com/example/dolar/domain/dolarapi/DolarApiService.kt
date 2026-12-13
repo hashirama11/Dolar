@@ -7,9 +7,15 @@ interface DolarApiService {
     @GET("v1/estado")
     suspend fun getEstado(): DolarApiStatus
 
-    @GET("v1/dolares")
-    suspend fun getDolares(): List<DolarApiRate>
+    @GET("v1/dolares/oficial")
+    suspend fun getDolarOficial(): DolarApiRate
 
-    @GET("v1/euros")
-    suspend fun getEuros(): List<DolarApiRate>
+    @GET("v1/dolares/paralelo")
+    suspend fun getDolarParalelo(): DolarApiRate
+
+    @GET("v1/euros/oficial")
+    suspend fun getEuroOficial(): DolarApiRate
+
+    @GET("v1/euros/paralelo")
+    suspend fun getEuroParalelo(): DolarApiRate
 }
