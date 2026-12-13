@@ -5,35 +5,22 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.ui.Modifier
-import com.example.dolar.ui.compose.RatesScreen
-import com.example.dolar.ui.compose.RatesViewModel
-import com.example.dolar.ui.theme.BackgroundLight
-import com.example.dolar.ui.theme.DolarTheme
+import com.example.dolar.ui.DolarViewModel
+import com.example.dolar.ui.screens.DolarMainShell
+import com.example.dolar.ui.theme.DolarAppTheme
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    private val ratesViewModel: RatesViewModel by viewModels()
+    private val dolarViewModel: DolarViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            DolarTheme {
-                Scaffold(
-                    modifier = Modifier.fillMaxSize(),
-                    containerColor = BackgroundLight
-                ) { innerPadding ->
-                    RatesScreen(
-                        viewModel = ratesViewModel,
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+            DolarAppTheme {
+                DolarMainShell(viewModel = dolarViewModel)
             }
         }
     }
