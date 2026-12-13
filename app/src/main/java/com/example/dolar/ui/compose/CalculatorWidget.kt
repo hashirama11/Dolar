@@ -23,8 +23,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.dolar.ui.theme.AppTypography
+import com.example.dolar.ui.theme.DolarTheme
 import com.example.dolar.ui.theme.DividerColor
 import com.example.dolar.ui.theme.SurfaceCardLight
 
@@ -85,6 +87,17 @@ fun CalculatorWidget(
             text = "En BCV serían ${String.format("%,.2f", bcvTotal)} VES (Diferencia de +${String.format("%,.2f", diff)} VES)",
             style = AppTypography.bodySmall,
             textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun CalculatorWidgetPreview() {
+    DolarTheme {
+        CalculatorWidget(
+            bestRateDouble = 3012.50,
+            bcvRateDouble = 2850.00
         )
     }
 }

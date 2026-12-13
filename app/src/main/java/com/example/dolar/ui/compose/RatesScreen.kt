@@ -22,13 +22,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.example.dolar.domain.BcvRate
+import com.example.dolar.domain.BestRate
+import com.example.dolar.domain.ExchangeRate
 import com.example.dolar.domain.RatesData
 import com.example.dolar.ui.theme.AppTypography
 import com.example.dolar.ui.theme.BackgroundLight
+import com.example.dolar.ui.theme.DolarTheme
 import com.example.dolar.ui.theme.EmeraldGreen
 import com.example.dolar.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
@@ -157,6 +162,48 @@ private fun ErrorContent(
             colors = ButtonDefaults.buttonColors(containerColor = EmeraldGreen)
         ) {
             Text(text = "Reintentar")
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun RatesSuccessContentPreview() {
+    DolarTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(BackgroundLight)
+        ) {
+            RatesSuccessContent(
+                data = RatesData(
+                    binance = ExchangeRate(buyRate = 3001.25, sellRate = 3012.50, spread = 0.37),
+                    bybit = ExchangeRate(buyRate = 2998.00, sellRate = 3008.00, spread = 0.33),
+                    bcv = BcvRate(rate = 2850.00),
+                    best = BestRate(source = "binance", buyRate = 3012.50),
+                    brechaPct = 5.70,
+                    capturedAt = "12/12/2026 18:00"
+                ),
+                onRefresh = {}
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ErrorContentPreview() {
+    DolarTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(BackgroundLight),
+            contentAlignment = Alignment.Center
+        ) {
+            ErrorContent(
+                message = "Error de conexión al obtener las tasas",
+                onRetry = {}
+            )
         }
     }
 }

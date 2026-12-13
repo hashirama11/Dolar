@@ -18,8 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.dolar.ui.theme.AppTypography
+import com.example.dolar.ui.theme.DolarTheme
 import com.example.dolar.ui.theme.BcvBlueBg
 import com.example.dolar.ui.theme.BybitOrange
 import com.example.dolar.ui.theme.DividerColor
@@ -169,6 +171,42 @@ fun MarketRow(
                 Text(sellRate, style = AppTypography.bodyLarge)
                 Text("Venta", style = AppTypography.bodySmall)
             }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MarketRatesSectionPreview() {
+    DolarTheme {
+        MarketRatesSection(
+            binanceBuy = "3.001,25",
+            binanceSell = "3.012,50",
+            bybitBuy = "2.998,00",
+            bybitSell = "3.008,00",
+            bcvRate = "2.850,00"
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MarketRowPreview() {
+    DolarTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp)
+        ) {
+            MarketRow(
+                icon = { UsdtIcon() },
+                title = "Binance P2P",
+                tag = "Mejor",
+                tagColor = EmeraldGreenBg,
+                tagTextColor = EmeraldGreen,
+                buyRate = "3.001,25",
+                sellRate = "3.012,50"
+            )
         }
     }
 }

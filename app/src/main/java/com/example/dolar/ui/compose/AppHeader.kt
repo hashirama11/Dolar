@@ -21,8 +21,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.dolar.ui.theme.AppTypography
+import com.example.dolar.ui.theme.DolarTheme
 import com.example.dolar.ui.theme.DividerColor
 import com.example.dolar.ui.theme.EmeraldGreen
 import com.example.dolar.ui.theme.SurfaceCardLight
@@ -106,5 +108,13 @@ fun AppHeader(
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AppHeaderPreview() {
+    DolarTheme {
+        AppHeader(onRefresh = {})
     }
 }

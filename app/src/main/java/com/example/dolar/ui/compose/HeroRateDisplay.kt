@@ -18,8 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.dolar.ui.theme.AmberBrechaBg
+import com.example.dolar.ui.theme.DolarTheme
 import com.example.dolar.ui.theme.AppTypography
 import com.example.dolar.ui.theme.EmeraldGreen
 import com.example.dolar.ui.theme.EmeraldGreenBg
@@ -94,5 +96,17 @@ fun HeroRateDisplay(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
             )
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun HeroRateDisplayPreview() {
+    DolarTheme {
+        HeroRateDisplay(
+            bestRate = "3.012,50",
+            bcvRate = "2.850,00",
+            gapPercent = "+5,70%"
+        )
     }
 }
