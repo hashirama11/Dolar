@@ -6,18 +6,14 @@ Fuente ve.dolarapi.com (DolarApi.com)
 ### Todas las tasas (Oficial y Paralelo/P2P)
 -- GET 
         https://ve.dolarapi.com/v1/dolares
-        https://ve.dolarapi.com/v1/dolares
 ### Solo Oficial (BCV)
 -- GET 
-        https://ve.dolarapi.com/v1/dolares/oficial
         https://ve.dolarapi.com/v1/dolares/oficial
 ### Solo Paralelo
 -- GET 
         https://ve.dolarapi.com/v1/dolares/paralelo
-        https://ve.dolarapi.com/v1/dolares/paralelo
 ### Para diferencias precio de compra y venta Binance P2P
 -- GET 
-        https://www.usdt.com.ve/api/v1/rates/current
         https://www.usdt.com.ve/api/v1/rates/current
 
 
