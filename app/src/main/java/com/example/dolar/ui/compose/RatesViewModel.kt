@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.dolar.domain.RateRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,25 +19,30 @@ class RatesViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<RatesUiState>(RatesUiState.Loading)
     val uiState: StateFlow<RatesUiState> = _uiState.asStateFlow()
 
-    init {
-        fetchRates()
-    }
+    private var fetchJob: Job? = null
 
-    fun fetchRates() {
-        viewModelScope.launch {
-            _uiState.value = RatesUiState.Loading
+    fun refreshRates() {
+        if (fetchJob?.isActive == true) return
+
+        fetchJob = viewModelScope.launch {
+            if (_uiState.value !is RatesUiState.Success) {
+                _uiState.value = RatesUiState.Loading
+            }
+
             runCatching {
                 rateRepository.getCurrentRates()
             }.onSuccess { response ->
                 if (response.success) {
                     _uiState.value = RatesUiState.Success(response.data)
-                } else {
+                } else if (_uiState.value !is RatesUiState.Success) {
                     _uiState.value = RatesUiState.Error("La API no devolvió tasas válidas")
                 }
             }.onFailure { exception ->
-                _uiState.value = RatesUiState.Error(
-                    exception.localizedMessage ?: "Error de conexión al obtener las tasas"
-                )
+                if (_uiState.value !is RatesUiState.Success) {
+                    _uiState.value = RatesUiState.Error(
+                        exception.localizedMessage ?: "Error de conexión al obtener las tasas"
+                    )
+                }
             }
         }
     }

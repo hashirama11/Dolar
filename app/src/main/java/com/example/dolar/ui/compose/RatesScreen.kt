@@ -16,17 +16,23 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.dolar.domain.RatesData
 import com.example.dolar.ui.theme.AppTypography
 import com.example.dolar.ui.theme.BackgroundLight
 import com.example.dolar.ui.theme.EmeraldGreen
 import com.example.dolar.ui.theme.TextSecondary
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 @Composable
 fun RatesScreen(
@@ -34,6 +40,16 @@ fun RatesScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (isActive) {
+                viewModel.refreshRates()
+                delay(60_000L)
+            }
+        }
+    }
 
     Box(
         modifier = modifier
@@ -51,7 +67,7 @@ fun RatesScreen(
             is RatesUiState.Error -> {
                 ErrorContent(
                     message = state.message,
-                    onRetry = { viewModel.fetchRates() },
+                    onRetry = { viewModel.refreshRates() },
                     modifier = Modifier.align(Alignment.Center)
                 )
             }
@@ -59,7 +75,7 @@ fun RatesScreen(
             is RatesUiState.Success -> {
                 RatesSuccessContent(
                     data = state.data,
-                    onRefresh = { viewModel.fetchRates() }
+                    onRefresh = { viewModel.refreshRates() }
                 )
             }
         }
