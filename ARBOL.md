@@ -25,8 +25,8 @@ dolar/
 │  │  ├─ BrechaCalculator.kt     — Brecha local ((valor-base)/base)*100
 │  │  ├─ Conversion.kt           — Currency, RateSource, Conversion, ConversionRates
 │  │  ├─ AmountParser.kt         — Parsea monto desde texto OCR (todos los formatos)
-│  │  ├─ AmountConverter.kt      — USD↔VES (rate = VES por 1 USD)
-│  │  ├─ ConvertAmountUseCase.kt — Monto → conversiones (oficial/paralelo/P2P)
+│  │  ├─ AmountConverter.kt      — VES/USD/EUR (rate = VES por 1 unidad)
+│  │  ├─ ConvertAmountUseCase.kt — Monto → conversiones por fuente (VES/USD/EUR)
 │  │  ├─ SourceUnavailableException.kt — Excepciones con booleano isAvailable
 │  │  ├─ dolarapi/               — DolarApiService + DolarApiStatus + DolarApiRate
 │  │  └─ usdtcom/                — UsdtApiService + UsdtRatesResponse + RatesData + ExchangeRate + BcvRate
@@ -54,9 +54,10 @@ dolar/
 ## Escaneo + conversión (offline)
 
 1. `AmountRecognizer` (ML Kit bundled) → texto crudo → `AmountParser` → `Double`.
-2. `ConvertAmountUseCase` lee `RatesSnapshotProvider.snapshot()` (tasas persistidas,
-   **sin red**) y devuelve una `Conversion` por fuente disponible.
-3. P2P: USD→VES = `max(buyRate)`; VES→USD = `min(sellRate)`. Oficial/paralelo: `promedio`.
+2. `ConvertAmountUseCase.convert(amount, from, to)` lee `RatesSnapshotProvider.snapshot()`
+   (tasas persistidas, **sin red**) y devuelve una `Conversion` por fuente aplicable.
+3. Fuentes por par: VES↔USD = oficial/paralelo/P2P; VES↔EUR y USD↔EUR = oficial/paralelo.
+   P2P: USD→VES = `max(buyRate)`; VES→USD = `min(sellRate)`.
 
 ## Deuda conocida
 

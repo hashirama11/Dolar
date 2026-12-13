@@ -12,10 +12,12 @@ class PersistedRatesSnapshotProvider @Inject constructor(
     override suspend fun snapshot(): ConversionRates {
         val p2p = store.readP2P()?.data
         return ConversionRates(
-            oficial = store.readDolarOficial()?.promedio,
-            paralelo = store.readDolarParalelo()?.promedio,
-            p2pBuy = p2p?.let { maxOf(it.binance.buyRate, it.bybit.buyRate) },
-            p2pSell = p2p?.let { minOf(it.binance.sellRate, it.bybit.sellRate) }
+            usdOficial = store.readDolarOficial()?.promedio,
+            usdParalelo = store.readDolarParalelo()?.promedio,
+            usdP2pBuy = p2p?.let { maxOf(it.binance.buyRate, it.bybit.buyRate) },
+            usdP2pSell = p2p?.let { minOf(it.binance.sellRate, it.bybit.sellRate) },
+            eurOficial = store.readEuroOficial()?.promedio,
+            eurParalelo = store.readEuroParalelo()?.promedio
         )
     }
 }
