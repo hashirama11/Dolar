@@ -1,4 +1,4 @@
-package com.example.dolar.domain
+package com.example.dolar.domain.usdtcom
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

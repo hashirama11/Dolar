@@ -1,9 +1,9 @@
-package com.example.dolar.domain
+package com.example.dolar.domain.dolarapi
 
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class DollarRateDto(
+data class DolarApiRate(
     val moneda: String,
     val fuente: String,
     val nombre: String,
