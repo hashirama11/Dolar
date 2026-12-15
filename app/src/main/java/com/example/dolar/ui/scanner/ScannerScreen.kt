@@ -70,7 +70,6 @@ import com.example.dolar.ui.model.ScannerCaptureMode
 import com.example.dolar.ui.model.ScannerUiState
 import com.example.dolar.ui.theme.ColdPalette
 import com.example.dolar.ui.theme.LocalColdExtendedColors
-import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
@@ -83,7 +82,7 @@ fun ScannerScreen(
     onModeSelect: (ScannerCaptureMode) -> Unit,
     onToggleFlash: () -> Unit,
     onCameraPermissionChanged: (Boolean) -> Unit,
-    onEscanear: (InputImage) -> Unit,
+    onEscanear: (Bitmap) -> Unit,
     onFotoCapturada: (Bitmap) -> Unit,
     onOpenFullCollection: () -> Unit,
     onSavedItemClick: (ScannedProductItemUi) -> Unit,
@@ -153,7 +152,10 @@ fun ScannerScreen(
     fun disparar() {
         when (state.captureMode) {
             ScannerCaptureMode.RATE_SCAN -> {
-                lastFrame.get()?.let { onEscanear(InputImage.fromBitmap(it.bitmap, it.rotation)) }
+                lastFrame.get()?.let { frame ->
+                    val pre = preprocesarPrecio(frame.bitmap)
+                    onEscanear(pre)
+                }
             }
 
             ScannerCaptureMode.PRODUCT_CAPTURE -> {
@@ -263,7 +265,7 @@ fun ScannerScreen(
                             contentAlignment = Alignment.BottomCenter
                         ) {
                             Text(
-                                text = "Alinea la tasa o monto dentro del marco",
+                                text = "Alinea el precio dentro del marco",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = ext.primaryText,
                                 modifier = Modifier
@@ -309,7 +311,7 @@ fun ScannerScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ScannerModePill(
-                    title = "Capturar Tasa",
+                    title = "Capturar Precio",
                     subtitle = "Conversión al instante",
                     icon = Icons.Outlined.QrCodeScanner,
                     selected = state.captureMode == ScannerCaptureMode.RATE_SCAN,
@@ -643,4 +645,32 @@ private fun ImageProxy.toJpegBitmap(): Bitmap? {
     if (rotation == 0) return decoded
     val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
     return Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+}
+
+/**
+ * Preprocesa el frame para OCR: recorta la ROI central (zona del marco guía) y binariza
+ * (umbral sobre luminancia) para eliminar ruido de fondo y mejorar el reconocimiento.
+ */
+private fun preprocesarPrecio(src: Bitmap): Bitmap {
+    val w = src.width
+    val h = src.height
+    val roiW = (w * 0.76f).toInt().coerceAtLeast(1)
+    val roiH = (h * 0.50f).toInt().coerceAtLeast(1)
+    val x = (w - roiW) / 2
+    val y = (h - roiH) / 2
+    val roi = Bitmap.createBitmap(src, x, y, roiW, roiH)
+
+    val out = Bitmap.createBitmap(roiW, roiH, Bitmap.Config.ARGB_8888)
+    val pixels = IntArray(roiW * roiH)
+    roi.getPixels(pixels, 0, roiW, 0, 0, roiW, roiH)
+    for (i in pixels.indices) {
+        val p = pixels[i]
+        val r = (p shr 16) and 0xFF
+        val g = (p shr 8) and 0xFF
+        val b = p and 0xFF
+        val lum = (0.299 * r + 0.587 * g + 0.114 * b).toInt()
+        pixels[i] = if (lum > 160) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+    }
+    out.setPixels(pixels, 0, roiW, 0, 0, roiW, roiH)
+    return out
 }

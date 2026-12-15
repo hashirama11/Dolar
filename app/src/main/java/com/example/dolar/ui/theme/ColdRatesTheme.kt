@@ -22,17 +22,17 @@ import androidx.compose.ui.unit.sp
 // Propósito: Definir los colores crudos del modelo frío sin acoplarlos aún a un componente.
 // Conecta con: ColdColorScheme y ColdExtendedColors.
 object ColdPalette {
-    val AbyssNavy = Color(0xFF06101D)         // Fondo principal (abismo frío)
-    val SlatePool = Color(0xFF0D2137)       // Superficie elevada ("piscina" de ComposeA)
-    val PetrolBand = Color(0xFF122B46)      // Franjas de ComposeB y teclas secundarias
-    val IceSurface = Color(0xFF173554)      // Contenedores internos y tarjetas de resultado
-    val ElectricCyan = Color(0xFF29E3FF)    // Acento principal (tasa activa, foco, selección)
-    val CyanGlowSoft = Color(0x3329E3FF)    // Halo/brillo sutil frío para caída y bordes activos
-    val ColdAqua = Color(0xFF5EEAD4)        // Acento secundario (paralelo, referencia, brecha)
-    val FrostWhite = Color(0xFFF0F9FF)      // Texto primario de alto contraste
-    val MistBlue = Color(0xFF8FAAC4)        // Texto secundario (fechas, etiquetas, origen)
-    val GlacialBorder = Color(0xFF284B6E)   // Borde fino frío para marcos y separadores
-    val ScrimBlurTint = Color(0x99040B14)   // Velo frío sobre el fondo difuminado de modales
+    val AbyssNavy = Color(0xFF0B1420)         // Fondo principal (azul noche profundo)
+    val SlatePool = Color(0xFF122334)       // Superficie elevada ("piscina" de ComposeA)
+    val PetrolBand = Color(0xFF172E42)      // Franjas de ComposeB y teclas secundarias
+    val IceSurface = Color(0xFF1D3A52)      // Contenedores internos y tarjetas de resultado
+    val ElectricCyan = Color(0xFF5B9BD5)    // Acento principal (azul acero, sobrio)
+    val CyanGlowSoft = Color(0x335B9BD5)    // Halo sutil frío para caída y bordes activos
+    val ColdAqua = Color(0xFF6DBBA7)        // Acento secundario (teal suave, paralelo/referencia)
+    val FrostWhite = Color(0xFFF0F7FC)      // Texto primario de alto contraste
+    val MistBlue = Color(0xFF8FA8BD)        // Texto secundario (fechas, etiquetas, origen)
+    val GlacialBorder = Color(0xFF274B63)   // Borde fino frío para marcos y separadores
+    val ScrimBlurTint = Color(0x9908111B)   // Velo frío sobre el fondo difuminado de modales
 }
 
 // [ESQUEMA MATERIAL 3]

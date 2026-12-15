@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.dolar.data.AmountRecognizer
+import com.example.dolar.data.HandwrittenDigitRecognizer
 import com.example.dolar.domain.AmountParser
 import com.example.dolar.domain.ConvertAmountUseCase
 import com.example.dolar.domain.Currency
@@ -44,7 +45,8 @@ class ScannerViewModel @Inject constructor(
     private val productsRepository: ScannedProductsRepository,
     private val locationResolver: LocationResolver,
     private val convertAmountUseCase: ConvertAmountUseCase,
-    private val amountRecognizer: AmountRecognizer
+    private val amountRecognizer: AmountRecognizer,
+    private val digitRecognizer: HandwrittenDigitRecognizer
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ScannerUiState())
@@ -221,9 +223,14 @@ class ScannerViewModel @Inject constructor(
 
     // ---------- Modo Capturar Tasa ----------
 
-    fun escanear(image: InputImage) {
+    fun escanear(bitmap: Bitmap) {
         viewModelScope.launch {
-            val monto = amountRecognizer.recognize(image) ?: return@launch
+            // 1. TFLite (dígitos manuscritos, si el modelo está y la confianza es alta)
+            val tflite = withContext(Dispatchers.Default) { digitRecognizer.reconocer(bitmap) }
+            // 2. Fallback a ML Kit (OCR de texto)
+            val monto = tflite ?: amountRecognizer.recognize(InputImage.fromBitmap(bitmap, 0))
+                ?: return@launch
+
             val texto = if (monto == monto.toLong().toDouble()) monto.toLong().toString() else monto.toString()
             val moneda = Moneda.USD
             val conversiones = AmountParser.parse(texto)

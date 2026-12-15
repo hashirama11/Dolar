@@ -20,9 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.dolar.ui.home.ComposeCBottomBar
 import com.example.dolar.ui.model.AutoConversionItemUi
 import com.example.dolar.ui.model.BottomBarDestination
@@ -94,8 +92,8 @@ fun CalculatorScreen(
     }
 }
 
-// [PANEL DE CONVERSIÓN AUTOMÁTICA (~30% SUPERIOR)]
-// Propósito: Destacar el valor de entrada y la conversión automática (ej. 34 en $ -> Bs).
+// [PANEL DE CONVERSIÓN AUTOMÁTICA (~40% SUPERIOR)]
+// Propósito: Destacar el valor de entrada y los resultados convertidos en filas legibles a lo ancho.
 // Conecta con: Los cálculos automáticos del estado de calculadora.
 @Composable
 fun AutomaticConversionPanel(
@@ -116,7 +114,7 @@ fun AutomaticConversionPanel(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(14.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -144,57 +142,51 @@ fun AutomaticConversionPanel(
                     color = ext.secondaryText
                 )
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    conversions.forEachIndexed { index, item ->
-                        val isPrimaryResult = index == 0
-                        val cardBg = if (isPrimaryResult) ColdPalette.IceSurface else ext.rowSurface
-                        val amountColor = if (isPrimaryResult) ext.highlightAccent else ext.referenceAccent
+                conversions.forEachIndexed { index, item ->
+                    val isPrimary = index == 0
+                    val cardBg = if (isPrimary) ColdPalette.IceSurface else ext.rowSurface
+                    val amountColor = if (isPrimary) ext.highlightAccent else ext.referenceAccent
 
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .border(
-                                    1.dp,
-                                    if (isPrimaryResult) ext.highlightAccent.copy(alpha = 0.5f) else ColdPalette.GlacialBorder,
-                                    MaterialTheme.shapes.medium
-                                ),
-                            color = cardBg,
-                            shape = MaterialTheme.shapes.medium
+                    Surface(
+                        color = cardBg,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                1.dp,
+                                if (isPrimary) ext.highlightAccent.copy(alpha = 0.5f) else ColdPalette.GlacialBorder,
+                                MaterialTheme.shapes.medium
+                            )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = item.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ext.secondaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = ext.secondaryText
                                 )
                                 Text(
                                     text = item.convertedAmount,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontSize = adaptiveAmountFontSize(item.convertedAmount)
-                                    ),
+                                    style = MaterialTheme.typography.titleMedium,
                                     color = amountColor,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    softWrap = true,
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                if (item.rateNote != null) {
-                                    Text(
-                                        text = item.rateNote,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = ext.secondaryText,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                            }
+                            if (item.rateNote != null) {
+                                Text(
+                                    text = item.rateNote,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ext.secondaryText
+                                )
                             }
                         }
                     }
@@ -202,16 +194,6 @@ fun AutomaticConversionPanel(
             }
         }
     }
-}
-
-// [FUENTE ADAPTATIVA PARA MONTOS]
-// Propósito: Reducir el tamaño del monto convertido de forma proporcional a su longitud,
-// para que montos grandes no desborden las tarjetas del panel.
-private fun adaptiveAmountFontSize(text: String): TextUnit = when {
-    text.length >= 20 -> 12.sp
-    text.length >= 15 -> 14.sp
-    text.length >= 10 -> 16.sp
-    else -> 18.sp
 }
 
 // [PIEZA COMPOSE D (~60%)]
