@@ -509,27 +509,29 @@ fun ComposeCBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
+                .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BottomBarActionItem(
                 label = "Inicio",
                 icon = Icons.Outlined.Home,
                 selected = selectedDestination == BottomBarDestination.HOME,
-                onClick = { onSelect(BottomBarDestination.HOME) }
+                onClick = { onSelect(BottomBarDestination.HOME) },
+                modifier = Modifier.weight(1f)
             )
             BottomBarActionItem(
                 label = "Escáner",
                 icon = Icons.Outlined.QrCodeScanner,
                 selected = selectedDestination == BottomBarDestination.SCANNER,
-                onClick = { onSelect(BottomBarDestination.SCANNER) }
+                onClick = { onSelect(BottomBarDestination.SCANNER) },
+                modifier = Modifier.weight(1f)
             )
             BottomBarActionItem(
                 label = "Calculadora",
                 icon = Icons.Outlined.Calculate,
                 selected = selectedDestination == BottomBarDestination.CALCULATOR,
-                onClick = { onSelect(BottomBarDestination.CALCULATOR) }
+                onClick = { onSelect(BottomBarDestination.CALCULATOR) },
+                modifier = Modifier.weight(1f)
             )
         }
     }
@@ -540,14 +542,16 @@ private fun BottomBarActionItem(
     label: String,
     icon: ImageVector,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val ext = LocalColdExtendedColors.current
     val tint = if (selected) ext.highlightAccent else ext.secondaryText
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
+        modifier = modifier
+            .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 4.dp)

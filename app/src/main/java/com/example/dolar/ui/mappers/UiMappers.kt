@@ -14,6 +14,9 @@ import com.example.dolar.ui.model.TasaHeroId
 import com.example.dolar.ui.model.TasaUI
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 // [FORMATEO]
 // Propósito: Normalizar montos con coma decimal y punto de miles (convención local VE).
@@ -22,6 +25,30 @@ private val symbols = DecimalFormatSymbols().apply {
     groupingSeparator = '.'
 }
 private val money = DecimalFormat("#,##0.00", symbols)
+
+private val mesCorto = mapOf(
+    1 to "ene", 2 to "feb", 3 to "mar", 4 to "abr", 5 to "may", 6 to "jun",
+    7 to "jul", 8 to "ago", 9 to "sep", 10 to "oct", 11 to "nov", 12 to "dic"
+)
+
+/**
+ * Convierte una fecha ISO de la API (p. ej. `2026-12-14T21:06:45.184Z`) a texto legible
+ * (`14 dic 2026 · 21:06`). Devuelve `—` si no hay fecha o no se puede interpretar.
+ */
+fun formatFechaLegible(iso: String?): String {
+    if (iso.isNullOrBlank()) return "—"
+    return try {
+        val fecha = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso.substringBefore('T'))!!
+        val cal = Calendar.getInstance().apply { time = fecha }
+        val dia = cal.get(Calendar.DAY_OF_MONTH)
+        val mes = mesCorto[cal.get(Calendar.MONTH) + 1] ?: ""
+        val anio = cal.get(Calendar.YEAR)
+        val hora = iso.substringAfter('T', "").take(5)
+        "$dia $mes $anio · $hora"
+    } catch (_: Exception) {
+        iso.take(10)
+    }
+}
 
 /** Formatea un valor monetario; null se representa como "—" (placeholder de indisponible). */
 fun formatValor(value: Double?): String = value?.let { money.format(it) } ?: "—"
@@ -53,7 +80,7 @@ fun mapHero(tasaHeroId: TasaHeroId, tasa: TasaUI?): HeroRateUiModel? {
         symbol = tasaHeroId.symbol,
         title = tasaHeroId.title,
         formattedValue = formatValor(tasa.valor),
-        updatedAtText = tasa.fecha ?: "—",
+        updatedAtText = formatFechaLegible(tasa.fecha),
         sourceBadge = tasa.origen.badge()
     )
 }
@@ -110,6 +137,16 @@ private fun mapFila(resumen: MonedaResumen): RateRowUiModel {
                 deltaText = formatBrecha(p2p?.brecha)
             )
         }
+
+        Moneda.VES -> RateRowUiModel(
+            id = Moneda.VES.name,
+            symbol = Moneda.VES.symbol,
+            currencyName = Moneda.VES.label,
+            officialLabel = "—",
+            officialValue = "—",
+            parallelLabel = "—",
+            parallelValue = "—"
+        )
     }
 }
 
@@ -133,7 +170,7 @@ fun mapDetalle(moneda: Moneda, filas: List<MonedaResumen>): RateDetailModalUi {
                     append(paralelo?.origen?.badge() ?: "—")
                     formatBrecha(paralelo?.brecha)?.let { append(" · $it") }
                 },
-                updatedAtText = paralelo?.fecha ?: "—",
+                updatedAtText = formatFechaLegible(paralelo?.fecha),
                 extraRows = listOf(
                     DetailRow("Oficial", formatValor(oficial?.valor)),
                     DetailRow("Paralelo", formatValor(paralelo?.valor))
@@ -154,7 +191,7 @@ fun mapDetalle(moneda: Moneda, filas: List<MonedaResumen>): RateDetailModalUi {
                     append(paralelo?.origen?.badge() ?: "—")
                     formatBrecha(paralelo?.brecha)?.let { append(" · $it") }
                 },
-                updatedAtText = paralelo?.fecha ?: "—",
+                updatedAtText = formatFechaLegible(paralelo?.fecha),
                 extraRows = listOf(
                     DetailRow("Oficial", formatValor(oficial?.valor)),
                     DetailRow("Paralelo", formatValor(paralelo?.valor))
@@ -174,13 +211,22 @@ fun mapDetalle(moneda: Moneda, filas: List<MonedaResumen>): RateDetailModalUi {
                     append(p2p?.origen?.badge() ?: "—")
                     formatBrecha(p2p?.brecha)?.let { append(" · vs BCV $it") }
                 },
-                updatedAtText = p2p?.fecha ?: "—",
+                updatedAtText = formatFechaLegible(p2p?.fecha),
                 extraRows = listOf(
                     DetailRow("Comprar", formatValor(p2p?.valor)),
                     DetailRow("Vender", formatValor(p2p?.valorAlterno))
                 )
             )
         }
+
+        Moneda.VES -> RateDetailModalUi(
+            id = moneda.name,
+            symbol = moneda.symbol,
+            title = moneda.label,
+            primaryValue = "—",
+            secondaryInfo = "",
+            updatedAtText = "—"
+        )
     }
 }
 

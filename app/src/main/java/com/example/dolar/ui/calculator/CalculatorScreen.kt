@@ -239,7 +239,7 @@ fun ComposeDKeypad(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = currency.label,
+                        text = currency.symbol,
                         style = MaterialTheme.typography.titleMedium,
                         color = textColor,
                         fontWeight = FontWeight.Bold

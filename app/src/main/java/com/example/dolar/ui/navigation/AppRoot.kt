@@ -8,14 +8,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.dolar.ui.RatesViewModel
 import com.example.dolar.ui.calculator.CalculatorScreen
+import com.example.dolar.ui.common.ColdScreenFrame
 import com.example.dolar.ui.home.MainRatesScreen
 import com.example.dolar.ui.mappers.mapDetalle
 import com.example.dolar.ui.mappers.mapFilas
@@ -38,6 +43,20 @@ import com.example.dolar.ui.theme.LocalColdExtendedColors
 @Composable
 fun AppRoot(viewModel: RatesViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Ciclo de vida: pausa el sondeo en background y refresca al volver a primer plano.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.onAppForeground()
+                Lifecycle.Event.ON_STOP -> viewModel.onAppBackground()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     ColdRatesTheme {
         when (state.fase) {
@@ -64,16 +83,18 @@ fun AppRoot(viewModel: RatesViewModel = hiltViewModel()) {
                 }
             }
 
-            FaseApp.CALCULADORA -> CalculatorScreen(
-                enteredAmount = state.calculadora.monto,
-                selectedCurrency = state.calculadora.moneda,
-                conversions = state.calculadora.resultados,
-                onDigitPress = viewModel::onDigit,
-                onBackspacePress = viewModel::onBackspace,
-                onClearPress = viewModel::onClear,
-                onCurrencyPress = viewModel::onMoneda,
-                onBottomBarSelect = viewModel::onBottomBarSelect
-            )
+            FaseApp.CALCULADORA -> ColdScreenFrame {
+                CalculatorScreen(
+                    enteredAmount = state.calculadora.monto,
+                    selectedCurrency = state.calculadora.moneda,
+                    conversions = state.calculadora.resultados,
+                    onDigitPress = viewModel::onDigit,
+                    onBackspacePress = viewModel::onBackspace,
+                    onClearPress = viewModel::onClear,
+                    onCurrencyPress = viewModel::onMoneda,
+                    onBottomBarSelect = viewModel::onBottomBarSelect
+                )
+            }
 
             FaseApp.ESCANER -> ScannerScreen(
                 onEscanear = viewModel::escanear,
@@ -93,25 +114,27 @@ private fun HomeContent(
     viewModel: RatesViewModel,
     showBottomBar: Boolean
 ) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        MainRatesScreen(
-            heroRate = mapHero(state.tasaHeroId, state.hero),
-            rows = mapFilas(state.filas),
-            isDropping = state.fase == FaseApp.FALLING,
-            showBottomBar = showBottomBar,
-            onHeroClick = viewModel::onHeroClick,
-            onRowClick = { row ->
-                Moneda.entries.firstOrNull { it.name == row.id }?.let(viewModel::onRowClick)
-            },
-            onAccelerateDrop = viewModel::onUserInteractionDuringDrop,
-            onBottomBarSelect = viewModel::onBottomBarSelect
-        )
-
-        state.errorGlobal?.let { mensaje ->
-            ErrorBanner(
-                mensaje = mensaje,
-                modifier = Modifier.align(Alignment.TopCenter)
+    ColdScreenFrame {
+        Box(modifier = Modifier.fillMaxSize()) {
+            MainRatesScreen(
+                heroRate = mapHero(state.tasaHeroId, state.hero),
+                rows = mapFilas(state.filas),
+                isDropping = state.fase == FaseApp.FALLING,
+                showBottomBar = showBottomBar,
+                onHeroClick = viewModel::onHeroClick,
+                onRowClick = { row ->
+                    Moneda.entries.firstOrNull { it.name == row.id }?.let(viewModel::onRowClick)
+                },
+                onAccelerateDrop = viewModel::onUserInteractionDuringDrop,
+                onBottomBarSelect = viewModel::onBottomBarSelect
             )
+
+            state.errorGlobal?.let { mensaje ->
+                ErrorBanner(
+                    mensaje = mensaje,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            }
         }
     }
 }

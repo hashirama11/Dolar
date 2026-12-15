@@ -20,6 +20,13 @@ enum class Moneda(
     val currency: Currency,
     val fuentes: Set<RateSource>
 ) {
+    VES(
+        symbol = "Bs",
+        label = "BOLÍVAR",
+        currency = Currency.VES,
+        // Moneda base: sin fuentes propias (no aparece en ComposeB; sí como origen en la calculadora).
+        fuentes = emptySet()
+    ),
     USD(
         symbol = "$",
         label = "DÓLAR",

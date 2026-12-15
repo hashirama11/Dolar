@@ -40,15 +40,16 @@ dolar/
 │  │  ├─ AmountRecognizer.kt     — Imagen → monto (interfaz)
 │  │  └─ MlKitAmountRecognizer.kt — ML Kit v2 bundled (on-device) + AmountParser
 │  └─ ui/                        — Capa Compose (MVVM, paleta fría)
-│     ├─ RatesViewModel.kt       — @HiltViewModel: fases 0/1/2, conversión, navegación
+│     ├─ RatesViewModel.kt       — @HiltViewModel: refresh paralelo, lifecycle, conversión bidireccional, navegación
 │     ├─ model/
-│     │  ├─ Moneda.kt            — Catálogo USD/EUR/USDT (currency + fuentes)
+│     │  ├─ Moneda.kt            — Catálogo VES/USD/EUR/USDT (currency + fuentes)
 │     │  ├─ TasaHeroId.kt        — Catálogo 5 tasas-fuente + reader de ConversionRates
 │     │  ├─ FaseApp.kt           — FALLING/SETTLED/MODAL_AA/MODAL_BB/CALCULADORA/ESCANER
 │     │  ├─ UiModels.kt          — Hero/RateRow/FavoriteOption/Detail/Conversion UI models
 │     │  └─ RatesUiState.kt      — Estado raíz inmutable (UI-State hoisting)
 │     ├─ mappers/UiMappers.kt    — Mapeo puro dominio ↔ UI (hero, filas, detalle, conversión)
-│     ├─ navigation/AppRoot.kt   — Host de navegación + modales + estado vacío
+│     ├─ navigation/AppRoot.kt   — Host de navegación + lifecycle + modales + estado vacío
+│     ├─ common/ScreenFrame.kt   — Marco fino global (borde + márgenes anti-desborde)
 │     ├─ home/MainRatesScreen.kt — ComposeA (2/3→1/3) + ComposeB + ComposeC + caída + nestedScroll
 │     ├─ calculator/CalculatorScreen.kt — ComposeD + panel conversión (punto+coma)
 │     ├─ modals/ColdRateModals.kt — ModalAa (favorita) + ModalBb (detalle) + blur API31+
