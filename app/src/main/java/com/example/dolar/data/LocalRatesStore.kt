@@ -127,7 +127,7 @@ class LocalRatesStore @Inject constructor(
         previousKey: Preferences.Key<String>,
         rawJson: String
     ) = dataStore.edit { prefs ->
-        prefs[previousKey] = prefs[currentKey] as String
+        prefs[currentKey]?.let { prefs[previousKey] = it }
         prefs[currentKey] = rawJson
     }
 
