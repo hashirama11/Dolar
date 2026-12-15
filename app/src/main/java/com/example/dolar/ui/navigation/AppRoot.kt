@@ -1,5 +1,7 @@
 package com.example.dolar.ui.navigation
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +14,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -19,33 +22,44 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.dolar.ui.RatesViewModel
+import com.example.dolar.ui.ScannerViewModel
 import com.example.dolar.ui.calculator.CalculatorScreen
 import com.example.dolar.ui.common.ColdScreenFrame
 import com.example.dolar.ui.home.MainRatesScreen
+import com.example.dolar.ui.mappers.formatEpoch
 import com.example.dolar.ui.mappers.mapDetalle
 import com.example.dolar.ui.mappers.mapFilas
 import com.example.dolar.ui.mappers.mapHero
 import com.example.dolar.ui.modals.ModalAaFavoriteRate
 import com.example.dolar.ui.modals.ModalBbRateDetail
+import com.example.dolar.ui.modals.ModalProductCaptureSave
+import com.example.dolar.ui.modals.ModalScanRateConversion
 import com.example.dolar.ui.model.BottomBarDestination
 import com.example.dolar.ui.model.FaseApp
 import com.example.dolar.ui.model.FavoriteRateOptionUi
 import com.example.dolar.ui.model.Moneda
 import com.example.dolar.ui.model.RatesUiState
+import com.example.dolar.ui.model.ScannerModal
+import com.example.dolar.ui.model.ScannerUiState
 import com.example.dolar.ui.model.TasaHeroId
+import com.example.dolar.ui.scanner.SavedProductsCollectionScreen
 import com.example.dolar.ui.scanner.ScannerScreen
+import com.example.dolar.ui.theme.ColdPalette
 import com.example.dolar.ui.theme.ColdRatesTheme
 import com.example.dolar.ui.theme.LocalColdExtendedColors
 
 // [RAÍZ DE LA APP]
 // Propósito: Orquestar la navegación de primer nivel según FaseApp, los modales y el estado global.
-// Conecta con: RatesViewModel (única fuente de estado) y todas las pantallas/composables.
+// Conecta con: RatesViewModel (tasas), ScannerViewModel (escáner + colección) y todas las pantallas.
 @Composable
-fun AppRoot(viewModel: RatesViewModel = hiltViewModel()) {
+fun AppRoot(
+    viewModel: RatesViewModel = hiltViewModel(),
+    scannerViewModel: ScannerViewModel = hiltViewModel()
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val scannerState by scannerViewModel.state.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Ciclo de vida: pausa el sondeo en background y refresca al volver a primer plano.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -96,9 +110,13 @@ fun AppRoot(viewModel: RatesViewModel = hiltViewModel()) {
                 )
             }
 
-            FaseApp.ESCANER -> ScannerScreen(
-                onEscanear = viewModel::escanear,
-                onCancel = { viewModel.onBottomBarSelect(BottomBarDestination.HOME) }
+            FaseApp.ESCANER -> ScannerContent(scannerState, scannerViewModel, viewModel)
+
+            FaseApp.COLECCION -> SavedProductsCollectionScreen(
+                items = scannerState.allItems,
+                onBack = viewModel::volverAlEscaner,
+                onDeleteItem = scannerViewModel::onDeleteItem,
+                onBottomBarSelect = viewModel::onBottomBarSelect
             )
 
             FaseApp.FALLING, FaseApp.SETTLED -> HomeContent(state, viewModel, showBottomBar = true)
@@ -106,8 +124,67 @@ fun AppRoot(viewModel: RatesViewModel = hiltViewModel()) {
     }
 }
 
+// [CONTENIDO DEL ESCÁNER + SUS MODALES]
+@Composable
+private fun ScannerContent(
+    scannerState: ScannerUiState,
+    scannerViewModel: ScannerViewModel,
+    ratesViewModel: RatesViewModel
+) {
+    val fondo: @Composable () -> Unit = {
+        Box(modifier = Modifier.fillMaxSize().background(ColdPalette.AbyssNavy))
+    }
+
+    when (scannerState.modal) {
+        ScannerModal.SCAN_RATE -> ModalScanRateConversion(
+            detectedAmount = scannerState.scanAmount,
+            selectedCurrency = scannerState.scanCurrency,
+            conversions = scannerState.scanConversions,
+            onAmountChange = scannerViewModel::onScanAmountChange,
+            onCurrencyChange = scannerViewModel::onScanCurrencyChange,
+            onClose = scannerViewModel::cerrarModal,
+            blurredBackground = fondo
+        )
+
+        ScannerModal.PRODUCT_CAPTURE -> ModalProductCaptureSave(
+            productTitle = scannerState.productTitle,
+            priceInput = scannerState.productPrice,
+            selectedCurrency = scannerState.productCurrency,
+            convertedPreviewText = scannerState.productConversionPreview,
+            capturedAtText = formatEpoch(scannerState.productCapturedAt),
+            locationLabel = scannerState.productLocation,
+            photoPreviewSlot = {
+                scannerState.productPhoto?.let { bmp ->
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            },
+            onTitleChange = scannerViewModel::onProductTitleChange,
+            onPriceChange = scannerViewModel::onProductPriceChange,
+            onCurrencyChange = scannerViewModel::onProductCurrencyChange,
+            onSaveProduct = scannerViewModel::onSaveProduct,
+            onClose = scannerViewModel::cerrarModal,
+            blurredBackground = fondo
+        )
+
+        null -> ScannerScreen(
+            state = scannerState,
+            onModeSelect = scannerViewModel::onModeSelect,
+            onToggleFlash = scannerViewModel::onToggleFlash,
+            onCameraPermissionChanged = scannerViewModel::onCameraPermissionChanged,
+            onEscanear = scannerViewModel::escanear,
+            onFotoCapturada = scannerViewModel::onFotoCapturada,
+            onOpenFullCollection = ratesViewModel::navegarAColeccion,
+            onSavedItemClick = { ratesViewModel.navegarAColeccion() },
+            onBottomBarSelect = ratesViewModel::onBottomBarSelect
+        )
+    }
+}
+
 // [CONTENIDO DE INICIO]
-// Propósito: Componer la vista base (A+B+C) con su estado y el banner de error global.
 @Composable
 private fun HomeContent(
     state: RatesUiState,
@@ -140,7 +217,6 @@ private fun HomeContent(
 }
 
 // [BANNER DE ERROR / ESTADO VACÍO]
-// Propósito: Mostrar un aviso global (p. ej. "Sin datos aún") sin romper la vista base.
 @Composable
 private fun ErrorBanner(mensaje: String, modifier: Modifier = Modifier) {
     val ext = LocalColdExtendedColors.current
@@ -162,7 +238,6 @@ private fun ErrorBanner(mensaje: String, modifier: Modifier = Modifier) {
 }
 
 // [OPCIONES DE TASA FAVORITA]
-// Propósito: Derivar las opciones del selector desde el catálogo TasaHeroId.
 @Composable
 private fun favoriteOptions(): List<FavoriteRateOptionUi> =
     TasaHeroId.entries.map { FavoriteRateOptionUi(it.name, it.symbol, it.title) }

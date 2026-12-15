@@ -16,6 +16,7 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 // [FORMATEO]
@@ -48,6 +49,28 @@ fun formatFechaLegible(iso: String?): String {
     } catch (_: Exception) {
         iso.take(10)
     }
+}
+
+/** Convierte epoch millis a texto legible (`14 dic 2026 · 21:06`). */
+fun formatEpoch(epochMillis: Long): String = try {
+    val date = Date(epochMillis)
+    val cal = Calendar.getInstance().apply { time = date }
+    val dia = cal.get(Calendar.DAY_OF_MONTH)
+    val mes = mesCorto[cal.get(Calendar.MONTH) + 1] ?: ""
+    val anio = cal.get(Calendar.YEAR)
+    val hora = SimpleDateFormat("HH:mm", Locale.US).format(date)
+    "$dia $mes $anio · $hora"
+} catch (_: Exception) {
+    epochMillis.toString()
+}
+
+/** Símbolo compacto para un código de moneda persistido. */
+fun simboloMoneda(codigo: String): String = when (codigo) {
+    "USD" -> "$"
+    "EUR" -> "€"
+    "USDT" -> "₮"
+    "VES" -> "Bs"
+    else -> codigo
 }
 
 /** Formatea un valor monetario; null se representa como "—" (placeholder de indisponible). */

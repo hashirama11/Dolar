@@ -1,0 +1,246 @@
+package com.example.dolar.ui
+
+import android.graphics.Bitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.dolar.data.AmountRecognizer
+import com.example.dolar.domain.AmountParser
+import com.example.dolar.domain.ConvertAmountUseCase
+import com.example.dolar.domain.Currency
+import com.example.dolar.domain.LocationResolver
+import com.example.dolar.domain.RateSource
+import com.example.dolar.domain.ScannedProductRecord
+import com.example.dolar.domain.ScannedProductsRepository
+import com.example.dolar.ui.mappers.formatEpoch
+import com.example.dolar.ui.mappers.formatValor
+import com.example.dolar.ui.mappers.simboloMoneda
+import com.example.dolar.ui.model.Moneda
+import com.example.dolar.ui.model.ScannedProductItemUi
+import com.example.dolar.ui.model.ScannerCaptureMode
+import com.example.dolar.ui.model.ScannerModal
+import com.example.dolar.ui.model.ScannerUiState
+import com.google.mlkit.vision.common.InputImage
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.io.ByteArrayOutputStream
+import java.util.UUID
+import javax.inject.Inject
+
+/** Estado del escáner (cámara/modo), conversión instantánea y colección local de productos. */
+@HiltViewModel
+class ScannerViewModel @Inject constructor(
+    private val productsRepository: ScannedProductsRepository,
+    private val locationResolver: LocationResolver,
+    private val convertAmountUseCase: ConvertAmountUseCase,
+    private val amountRecognizer: AmountRecognizer
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(ScannerUiState())
+    val state: StateFlow<ScannerUiState> = _state.asStateFlow()
+
+    init {
+        cargarColeccion()
+    }
+
+    // ---------- Colección ----------
+
+    private fun cargarColeccion() {
+        viewModelScope.launch {
+            val items = productsRepository.list().map(::mapItem)
+            _state.value = _state.value.copy(
+                allItems = items,
+                recentItems = items.take(3),
+                totalCount = items.size
+            )
+        }
+    }
+
+    fun onDeleteItem(id: String) {
+        viewModelScope.launch {
+            productsRepository.delete(id)
+            cargarColeccion()
+        }
+    }
+
+    // ---------- Cámara / modo ----------
+
+    fun onModeSelect(mode: ScannerCaptureMode) {
+        _state.value = _state.value.copy(captureMode = mode)
+    }
+
+    fun onCameraPermissionChanged(granted: Boolean) {
+        _state.value = _state.value.copy(hasCameraPermission = granted)
+    }
+
+    fun onToggleFlash() {
+        _state.value = _state.value.copy(isFlashOn = !_state.value.isFlashOn)
+    }
+
+    // ---------- Modo Capturar Tasa ----------
+
+    fun escanear(image: InputImage) {
+        viewModelScope.launch {
+            val monto = amountRecognizer.recognize(image) ?: return@launch
+            val texto = if (monto == monto.toLong().toDouble()) monto.toLong().toString() else monto.toString()
+            val moneda = Moneda.USD
+            val conversiones = AmountParser.parse(texto)
+                ?.let { convertirMonto(convertAmountUseCase, it, moneda) }
+                ?: emptyList()
+            _state.value = _state.value.copy(
+                modal = ScannerModal.SCAN_RATE,
+                scanAmount = texto,
+                scanCurrency = moneda,
+                scanConversions = conversiones
+            )
+        }
+    }
+
+    fun onScanAmountChange(texto: String) {
+        _state.value = _state.value.copy(scanAmount = texto)
+        recalcularScan()
+    }
+
+    fun onScanCurrencyChange(moneda: Moneda) {
+        _state.value = _state.value.copy(scanCurrency = moneda)
+        recalcularScan()
+    }
+
+    private fun recalcularScan() {
+        val s = _state.value
+        val moneda = s.scanCurrency ?: return
+        val cantidad = AmountParser.parse(s.scanAmount)
+        viewModelScope.launch {
+            val conversiones = cantidad
+                ?.let { convertirMonto(convertAmountUseCase, it, moneda) }
+                ?: emptyList()
+            _state.value = _state.value.copy(scanConversions = conversiones)
+        }
+    }
+
+    // ---------- Modo Capturar Producto ----------
+
+    fun onFotoCapturada(bitmap: Bitmap) {
+        _state.value = _state.value.copy(
+            modal = ScannerModal.PRODUCT_CAPTURE,
+            productPhoto = bitmap,
+            productCapturedAt = System.currentTimeMillis(),
+            productTitle = "",
+            productPrice = "",
+            productCurrency = Moneda.USD,
+            productConversionPreview = "",
+            productLocation = "Ubicación no disponible"
+        )
+        resolverUbicacion()
+    }
+
+    private fun resolverUbicacion() {
+        viewModelScope.launch {
+            val result = locationResolver.resolve()
+            _state.value = _state.value.copy(productLocation = result?.label ?: "Ubicación no disponible")
+        }
+    }
+
+    fun onProductTitleChange(texto: String) {
+        _state.value = _state.value.copy(productTitle = texto)
+    }
+
+    fun onProductPriceChange(texto: String) {
+        _state.value = _state.value.copy(productPrice = texto)
+        recalcularProducto()
+    }
+
+    fun onProductCurrencyChange(moneda: Moneda) {
+        _state.value = _state.value.copy(productCurrency = moneda)
+        recalcularProducto()
+    }
+
+    private fun recalcularProducto() {
+        val s = _state.value
+        val moneda = s.productCurrency ?: return
+        val precio = AmountParser.parse(s.productPrice)
+        viewModelScope.launch {
+            val preview = if (precio == null) "" else {
+                val (bs, _, fuente) = convertirABs(precio, moneda)
+                "${formatValor(bs)} Bs · $fuente"
+            }
+            _state.value = _state.value.copy(productConversionPreview = preview)
+        }
+    }
+
+    fun onSaveProduct() {
+        val s = _state.value
+        val moneda = s.productCurrency ?: return
+        val precio = AmountParser.parse(s.productPrice) ?: return
+        viewModelScope.launch {
+            val (bs, rate, fuente) = convertirABs(precio, moneda)
+            val jpeg = s.productPhoto?.let { bmp ->
+                ByteArrayOutputStream().use { out ->
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                    out.toByteArray()
+                }
+            }
+            val record = ScannedProductRecord(
+                id = UUID.randomUUID().toString(),
+                title = s.productTitle,
+                photoRelativePath = null,
+                originalAmount = precio,
+                originalCurrency = moneda.name,
+                convertedAmountBs = bs,
+                appliedRateValue = rate,
+                appliedRateSource = fuente,
+                capturedAtEpochMillis = s.productCapturedAt,
+                locationLabel = s.productLocation,
+                latitude = null,
+                longitude = null
+            )
+            productsRepository.save(record, jpeg)
+            _state.value = _state.value.copy(modal = null)
+            cargarColeccion()
+        }
+    }
+
+    fun cerrarModal() {
+        _state.value = _state.value.copy(modal = null)
+    }
+
+    // ---------- interno ----------
+
+    private suspend fun convertirABs(precio: Double, moneda: Moneda): Triple<Double, Double?, String> {
+        if (moneda == Moneda.VES) return Triple(precio, null, "Moneda base")
+        val fuente = fuentePrincipal(moneda)
+        val conversion = convertAmountUseCase.convert(precio, moneda.currency, Currency.VES)
+            .firstOrNull { it.source == fuente }
+        return if (conversion != null) Triple(conversion.result, conversion.rate, fuenteLabel(fuente))
+        else Triple(precio, null, "Sin tasa")
+    }
+
+    private fun fuentePrincipal(moneda: Moneda): RateSource = when (moneda) {
+        Moneda.USD, Moneda.EUR -> RateSource.PARALELO
+        Moneda.USDT -> RateSource.P2P
+        Moneda.VES -> RateSource.OFICIAL
+    }
+
+    private fun fuenteLabel(fuente: RateSource): String = when (fuente) {
+        RateSource.OFICIAL -> "Oficial"
+        RateSource.PARALELO -> "Paralelo"
+        RateSource.P2P -> "P2P"
+    }
+
+    private fun mapItem(r: ScannedProductRecord): ScannedProductItemUi = ScannedProductItemUi(
+        id = r.id,
+        title = r.title,
+        photoPath = r.photoRelativePath,
+        originalPriceText = "${formatValor(r.originalAmount)} ${simboloMoneda(r.originalCurrency)}",
+        convertedPriceText = "${formatValor(r.convertedAmountBs)} Bs",
+        appliedRateNote = if (r.appliedRateValue != null) {
+            "${r.appliedRateSource} · ${formatValor(r.appliedRateValue)}"
+        } else {
+            r.appliedRateSource
+        },
+        capturedAtText = formatEpoch(r.capturedAtEpochMillis),
+        locationLabel = r.locationLabel
+    )
+}

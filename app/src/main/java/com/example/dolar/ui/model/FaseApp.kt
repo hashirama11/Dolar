@@ -21,5 +21,8 @@ enum class FaseApp {
     CALCULADORA,
 
     /** Vista de escáner OCR. */
-    ESCANER
+    ESCANER,
+
+    /** Colección local completa de productos guardados. */
+    COLECCION
 }

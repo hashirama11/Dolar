@@ -11,12 +11,8 @@ import com.example.dolar.domain.ConvertAmountUseCase
 import com.example.dolar.domain.Currency
 import com.example.dolar.domain.DolarApiRepository
 import com.example.dolar.domain.FavoriteRateRepository
-import com.example.dolar.domain.RateSource
 import com.example.dolar.domain.RatesSnapshotProvider
 import com.example.dolar.domain.UsdtComRepository
-import com.example.dolar.ui.mappers.formatValor
-import com.example.dolar.ui.mappers.mapConversiones
-import com.example.dolar.ui.model.AutoConversionItemUi
 import com.example.dolar.ui.model.BottomBarDestination
 import com.example.dolar.ui.model.EstadoCalculadora
 import com.example.dolar.ui.model.FaseApp
@@ -323,6 +319,10 @@ class RatesViewModel @Inject constructor(
         }
     }
 
+    fun navegarAColeccion() = emitir(FaseApp.COLECCION)
+
+    fun volverAlEscaner() = emitir(FaseApp.ESCANER)
+
     // ---------- Calculadora ----------
 
     fun onDigit(digito: String) {
@@ -376,34 +376,9 @@ class RatesViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            val resultados = if (moneda == Moneda.VES) {
-                convertirDesdeBs(cantidad)
-            } else {
-                convertirADivisa(cantidad, moneda)
-            }
+            val resultados = convertirMonto(convertAmountUseCase, cantidad, moneda)
             calculadora = calculadora.copy(resultados = resultados)
             emitir()
         }
-    }
-
-    /** Divisa → Bs: resultados por fuente aplicable. */
-    private suspend fun convertirADivisa(cantidad: Double, moneda: Moneda): List<AutoConversionItemUi> {
-        val todas = convertAmountUseCase.convert(cantidad, moneda.currency, Currency.VES)
-        return mapConversiones(todas.filter { it.source in moneda.fuentes })
-    }
-
-    /** Bs → divisas: una tarjeta por divisa con su fuente principal (Paralelo USD/EUR, P2P USDT). */
-    private suspend fun convertirDesdeBs(cantidad: Double): List<AutoConversionItemUi> {
-        val usd = convertAmountUseCase.convert(cantidad, Currency.VES, Currency.USD)
-            .firstOrNull { it.source == RateSource.PARALELO }
-        val eur = convertAmountUseCase.convert(cantidad, Currency.VES, Currency.EUR)
-            .firstOrNull { it.source == RateSource.PARALELO }
-        val usdt = convertAmountUseCase.convert(cantidad, Currency.VES, Currency.USD)
-            .firstOrNull { it.source == RateSource.P2P }
-        return listOfNotNull(
-            usd?.let { AutoConversionItemUi("USD", "Dólar", "${formatValor(it.result)} \$", "Tasa ${formatValor(it.rate)}") },
-            eur?.let { AutoConversionItemUi("EUR", "Euro", "${formatValor(it.result)} €", "Tasa ${formatValor(it.rate)}") },
-            usdt?.let { AutoConversionItemUi("USDT", "USDT", "${formatValor(it.result)} ₮", "Tasa ${formatValor(it.rate)}") }
-        )
     }
 }

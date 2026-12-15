@@ -42,7 +42,7 @@ import com.example.dolar.ui.theme.LocalColdExtendedColors
 // Propósito: Encapsular el fondo con blur, bloqueo táctil del fondo, marco rectangular y botón X superior.
 // Conecta con: ModalAa y ModalBb; mantiene ComposeC oculto mientras esté abierto.
 @Composable
-private fun ColdModalFrame(
+internal fun ColdModalFrame(
     headerTag: String,
     onDismiss: () -> Unit,
     blurredBackground: @Composable () -> Unit,
