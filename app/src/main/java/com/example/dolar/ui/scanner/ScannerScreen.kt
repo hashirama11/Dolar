@@ -3,6 +3,8 @@ package com.example.dolar.ui.scanner
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -157,9 +159,11 @@ fun ScannerScreen(
             ScannerCaptureMode.PRODUCT_CAPTURE -> {
                 imageCapture.takePicture(executor, object : ImageCapture.OnImageCapturedCallback() {
                     override fun onCaptureSuccess(image: ImageProxy) {
-                        val bitmap = image.toRgbaBitmap()
+                        val bitmap = image.toJpegBitmap()
                         image.close()
-                        ContextCompat.getMainExecutor(context).execute { onFotoCapturada(bitmap) }
+                        ContextCompat.getMainExecutor(context).execute {
+                            bitmap?.let(onFotoCapturada)
+                        }
                     }
 
                     override fun onError(exception: ImageCaptureException) {
@@ -625,4 +629,16 @@ private fun ImageProxy.toRgbaBitmap(): Bitmap {
     val bitmap = Bitmap.createBitmap(paddedWidth, height, Bitmap.Config.ARGB_8888)
     bitmap.copyPixelsFromBuffer(buffer)
     return if (paddedWidth == width) bitmap else Bitmap.createBitmap(bitmap, 0, 0, width, height)
+}
+
+/** Decodifica un ImageProxy JPEG (foto capturada) y aplica la rotación del sensor. */
+private fun ImageProxy.toJpegBitmap(): Bitmap? {
+    val buffer = planes[0].buffer
+    val bytes = ByteArray(buffer.remaining())
+    buffer.get(bytes)
+    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+    val rotation = imageInfo.rotationDegrees
+    if (rotation == 0) return decoded
+    val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
+    return Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
 }
