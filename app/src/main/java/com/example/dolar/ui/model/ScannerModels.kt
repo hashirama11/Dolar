@@ -17,7 +17,9 @@ data class ScannedProductItemUi(
     val originalCurrency: String,
     val capturedAtEpochMillis: Long,
     val originalPriceText: String,
-    val convertedPriceText: String,
+    val convertedUsdHistoricalText: String,
+    val convertedUsdCurrentText: String,
+    val usdVariationText: String?,
     val appliedRateNote: String,
     val capturedAtText: String,
     val locationLabel: String

@@ -322,11 +322,62 @@ fun ModalProductDetail(
             )
 
             Text(
-                text = "${item.originalPriceText}  →  ${item.convertedPriceText}",
+                text = "Precio capturado: ${item.originalPriceText}",
                 style = MaterialTheme.typography.titleMedium,
-                color = ext.referenceAccent,
-                fontWeight = FontWeight.Bold
+                color = ext.primaryText
             )
+
+            // Conversión a USD: histórica (día de guardado) vs actual (hoy)
+            Surface(
+                color = ColdPalette.PetrolBand,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "USD al guardar",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ext.secondaryText
+                        )
+                        Text(
+                            text = item.convertedUsdHistoricalText,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ext.referenceAccent,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "USD hoy",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ext.secondaryText
+                        )
+                        Text(
+                            text = item.convertedUsdCurrentText,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ext.highlightAccent,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (item.usdVariationText != null) {
+                        Text(
+                            text = "Variación: ${item.usdVariationText}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ext.secondaryText
+                        )
+                    }
+                }
+            }
 
             Text(
                 text = "${item.appliedRateNote} • ${item.capturedAtText}",

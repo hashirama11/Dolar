@@ -13,6 +13,7 @@ import com.example.dolar.domain.LocationResolver
 import com.example.dolar.domain.RateSource
 import com.example.dolar.domain.ScannedProductRecord
 import com.example.dolar.domain.ScannedProductsRepository
+import com.example.dolar.ui.mappers.formatBrecha
 import com.example.dolar.ui.mappers.formatEpoch
 import com.example.dolar.ui.mappers.formatValor
 import com.example.dolar.ui.mappers.simboloMoneda
@@ -56,7 +57,7 @@ class ScannerViewModel @Inject constructor(
 
     private fun cargarColeccion() {
         viewModelScope.launch {
-            val items = productsRepository.list().map(::mapItem)
+            val items = productsRepository.list().map { mapItem(it) }
             _state.value = _state.value.copy(
                 allItems = items,
                 recentItems = items.take(3),
@@ -115,8 +116,8 @@ class ScannerViewModel @Inject constructor(
         val precio = AmountParser.parse(s.editPrice)
         viewModelScope.launch {
             val preview = if (precio == null) "" else {
-                val (bs, _, fuente) = convertirABs(precio, moneda)
-                "${formatValor(bs)} Bs · $fuente"
+                val (usd, _, fuente) = convertirAUsd(precio, moneda)
+                "${formatValor(usd)} \$ · $fuente"
             }
             _state.value = _state.value.copy(editConversionPreview = preview)
         }
@@ -128,14 +129,14 @@ class ScannerViewModel @Inject constructor(
         val moneda = s.editCurrency ?: return
         val precio = AmountParser.parse(s.editPrice) ?: return
         viewModelScope.launch {
-            val (bs, rate, fuente) = convertirABs(precio, moneda)
+            val (usd, rate, fuente) = convertirAUsd(precio, moneda)
             val record = ScannedProductRecord(
                 id = item.id,
                 title = s.editTitle,
                 photoRelativePath = item.photoPath,
                 originalAmount = precio,
                 originalCurrency = moneda.name,
-                convertedAmountBs = bs,
+                convertedAmountUsd = usd,
                 appliedRateValue = rate,
                 appliedRateSource = fuente,
                 capturedAtEpochMillis = item.capturedAtEpochMillis,
@@ -273,8 +274,8 @@ class ScannerViewModel @Inject constructor(
         val precio = AmountParser.parse(s.productPrice)
         viewModelScope.launch {
             val preview = if (precio == null) "" else {
-                val (bs, _, fuente) = convertirABs(precio, moneda)
-                "${formatValor(bs)} Bs · $fuente"
+                val (usd, _, fuente) = convertirAUsd(precio, moneda)
+                "${formatValor(usd)} \$ · $fuente"
             }
             _state.value = _state.value.copy(productConversionPreview = preview)
         }
@@ -285,7 +286,7 @@ class ScannerViewModel @Inject constructor(
         val moneda = s.productCurrency ?: return
         val precio = AmountParser.parse(s.productPrice) ?: return
         viewModelScope.launch {
-            val (bs, rate, fuente) = convertirABs(precio, moneda)
+            val (usd, rate, fuente) = convertirAUsd(precio, moneda)
             val jpeg = s.productPhoto?.let { bmp ->
                 ByteArrayOutputStream().use { out ->
                     bmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
@@ -298,7 +299,7 @@ class ScannerViewModel @Inject constructor(
                 photoRelativePath = null,
                 originalAmount = precio,
                 originalCurrency = moneda.name,
-                convertedAmountBs = bs,
+                convertedAmountUsd = usd,
                 appliedRateValue = rate,
                 appliedRateSource = fuente,
                 capturedAtEpochMillis = s.productCapturedAt,
@@ -318,42 +319,57 @@ class ScannerViewModel @Inject constructor(
 
     // ---------- interno ----------
 
-    private suspend fun convertirABs(precio: Double, moneda: Moneda): Triple<Double, Double?, String> {
-        if (moneda == Moneda.VES) return Triple(precio, null, "Moneda base")
-        val fuente = fuentePrincipal(moneda)
-        val conversion = convertAmountUseCase.convert(precio, moneda.currency, Currency.VES)
-            .firstOrNull { it.source == fuente }
-        return if (conversion != null) Triple(conversion.result, conversion.rate, fuenteLabel(fuente))
-        else Triple(precio, null, "Sin tasa")
+    /**
+     * Normaliza cualquier moneda a USD (referencia del informe):
+     * - USD/USDT → 1:1 (sin tasa).
+     * - VES → USD con Paralelo.
+     * - EUR → USD con Paralelo (cruce vía VES).
+     */
+    private suspend fun convertirAUsd(precio: Double, moneda: Moneda): Triple<Double, Double?, String> {
+        return when (moneda) {
+            Moneda.USD -> Triple(precio, null, "Moneda USD")
+            Moneda.USDT -> Triple(precio, null, "USDT ≈ USD")
+
+            Moneda.VES -> {
+                val conv = convertAmountUseCase.convert(precio, Currency.VES, Currency.USD)
+                    .firstOrNull { it.source == RateSource.PARALELO }
+                if (conv != null) Triple(conv.result, conv.rate, "Paralelo") else Triple(precio, null, "Sin tasa")
+            }
+
+            Moneda.EUR -> {
+                val conv = convertAmountUseCase.convert(precio, Currency.EUR, Currency.USD)
+                    .firstOrNull { it.source == RateSource.PARALELO }
+                if (conv != null) Triple(conv.result, conv.rate, "Paralelo") else Triple(precio, null, "Sin tasa")
+            }
+        }
     }
 
-    private fun fuentePrincipal(moneda: Moneda): RateSource = when (moneda) {
-        Moneda.USD, Moneda.EUR -> RateSource.PARALELO
-        Moneda.USDT -> RateSource.P2P
-        Moneda.VES -> RateSource.OFICIAL
-    }
-
-    private fun fuenteLabel(fuente: RateSource): String = when (fuente) {
-        RateSource.OFICIAL -> "Oficial"
-        RateSource.PARALELO -> "Paralelo"
-        RateSource.P2P -> "P2P"
-    }
-
-    private fun mapItem(r: ScannedProductRecord): ScannedProductItemUi = ScannedProductItemUi(
-        id = r.id,
-        title = r.title,
-        photoPath = r.photoRelativePath,
-        originalAmount = r.originalAmount,
-        originalCurrency = r.originalCurrency,
-        capturedAtEpochMillis = r.capturedAtEpochMillis,
-        originalPriceText = "${formatValor(r.originalAmount)} ${simboloMoneda(r.originalCurrency)}",
-        convertedPriceText = "${formatValor(r.convertedAmountBs)} Bs",
-        appliedRateNote = if (r.appliedRateValue != null) {
-            "${r.appliedRateSource} · ${formatValor(r.appliedRateValue)}"
+    private suspend fun mapItem(r: ScannedProductRecord): ScannedProductItemUi {
+        val moneda = Moneda.entries.firstOrNull { it.name == r.originalCurrency }
+        val currentUsd = moneda?.let { convertirAUsd(r.originalAmount, it).first }
+        val variacion = if (currentUsd != null && r.convertedAmountUsd > 0.0) {
+            formatBrecha(((currentUsd - r.convertedAmountUsd) / r.convertedAmountUsd) * 100.0)
         } else {
-            r.appliedRateSource
-        },
-        capturedAtText = formatEpoch(r.capturedAtEpochMillis),
-        locationLabel = r.locationLabel
-    )
+            null
+        }
+        return ScannedProductItemUi(
+            id = r.id,
+            title = r.title,
+            photoPath = r.photoRelativePath,
+            originalAmount = r.originalAmount,
+            originalCurrency = r.originalCurrency,
+            capturedAtEpochMillis = r.capturedAtEpochMillis,
+            originalPriceText = "${formatValor(r.originalAmount)} ${simboloMoneda(r.originalCurrency)}",
+            convertedUsdHistoricalText = "${formatValor(r.convertedAmountUsd)} \$",
+            convertedUsdCurrentText = currentUsd?.let { "${formatValor(it)} \$" } ?: "—",
+            usdVariationText = variacion,
+            appliedRateNote = if (r.appliedRateValue != null) {
+                "${r.appliedRateSource} · ${formatValor(r.appliedRateValue)}"
+            } else {
+                r.appliedRateSource
+            },
+            capturedAtText = formatEpoch(r.capturedAtEpochMillis),
+            locationLabel = r.locationLabel
+        )
+    }
 }

@@ -481,7 +481,7 @@ private fun SavedProductMiniCard(item: ScannedProductItemUi, onClick: () -> Unit
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = item.convertedPriceText,
+                text = item.convertedUsdHistoricalText,
                 style = MaterialTheme.typography.titleMedium,
                 color = ext.referenceAccent,
                 maxLines = 1,
@@ -575,7 +575,7 @@ fun SavedProductsCollectionScreen(
                                 color = ext.primaryText
                             )
                             Text(
-                                text = "${item.originalPriceText}  →  ${item.convertedPriceText}",
+                                text = "${item.originalPriceText}  →  ${item.convertedUsdHistoricalText}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = ext.referenceAccent,
                                 fontWeight = FontWeight.Bold

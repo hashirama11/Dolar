@@ -6,8 +6,8 @@ import kotlinx.serialization.Serializable
  * Registro persistido de un producto capturado en el escáner.
  *
  * @property originalCurrency código de moneda ("USD", "EUR", "USDT", "VES") tal como lo eligió el usuario.
- * @property convertedAmountBs equivalencia histórica en Bs según la fuente principal aplicada.
- * @property appliedRateValue tasa usada en la conversión (null si la moneda original es Bs).
+ * @property convertedAmountUsd equivalencia en USD congelada al momento de guardar (tasa de ese día).
+ * @property appliedRateValue tasa usada para la conversión a USD (null si la moneda es USD/USDT, que son 1:1).
  * @property photoRelativePath ruta relativa a la foto dentro de filesDir (null si no hay foto).
  */
 @Serializable
@@ -17,7 +17,7 @@ data class ScannedProductRecord(
     val photoRelativePath: String?,
     val originalAmount: Double,
     val originalCurrency: String,
-    val convertedAmountBs: Double,
+    val convertedAmountUsd: Double = 0.0,
     val appliedRateValue: Double?,
     val appliedRateSource: String,
     val capturedAtEpochMillis: Long,
