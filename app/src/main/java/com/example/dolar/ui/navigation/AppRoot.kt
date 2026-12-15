@@ -33,6 +33,8 @@ import com.example.dolar.ui.mappers.mapHero
 import com.example.dolar.ui.modals.ModalAaFavoriteRate
 import com.example.dolar.ui.modals.ModalBbRateDetail
 import com.example.dolar.ui.modals.ModalProductCaptureSave
+import com.example.dolar.ui.modals.ModalProductDetail
+import com.example.dolar.ui.modals.ModalProductEdit
 import com.example.dolar.ui.modals.ModalScanRateConversion
 import com.example.dolar.ui.model.BottomBarDestination
 import com.example.dolar.ui.model.FaseApp
@@ -110,14 +112,19 @@ fun AppRoot(
                 )
             }
 
-            FaseApp.ESCANER -> ScannerContent(scannerState, scannerViewModel, viewModel)
+            FaseApp.ESCANER -> ColdScreenFrame {
+                ScannerContent(scannerState, scannerViewModel, viewModel)
+            }
 
-            FaseApp.COLECCION -> SavedProductsCollectionScreen(
-                items = scannerState.allItems,
-                onBack = viewModel::volverAlEscaner,
-                onDeleteItem = scannerViewModel::onDeleteItem,
-                onBottomBarSelect = viewModel::onBottomBarSelect
-            )
+            FaseApp.COLECCION -> ColdScreenFrame {
+                SavedProductsCollectionScreen(
+                    items = scannerState.allItems,
+                    onBack = viewModel::volverAlEscaner,
+                    onItemClick = scannerViewModel::onSavedItemClick,
+                    onDeleteItem = scannerViewModel::onDeleteItem,
+                    onBottomBarSelect = viewModel::onBottomBarSelect
+                )
+            }
 
             FaseApp.FALLING, FaseApp.SETTLED -> HomeContent(state, viewModel, showBottomBar = true)
         }
@@ -170,6 +177,30 @@ private fun ScannerContent(
             blurredBackground = fondo
         )
 
+        ScannerModal.PRODUCT_DETAIL -> scannerState.detalleItem?.let { item ->
+            ModalProductDetail(
+                item = item,
+                photo = scannerState.detallePhoto,
+                onEdit = scannerViewModel::onEditItem,
+                onDelete = scannerViewModel::onDeleteDetalle,
+                onClose = scannerViewModel::cerrarModal,
+                blurredBackground = fondo
+            )
+        }
+
+        ScannerModal.PRODUCT_EDIT -> ModalProductEdit(
+            title = scannerState.editTitle,
+            price = scannerState.editPrice,
+            currency = scannerState.editCurrency,
+            conversionPreview = scannerState.editConversionPreview,
+            onTitleChange = scannerViewModel::onEditTitleChange,
+            onPriceChange = scannerViewModel::onEditPriceChange,
+            onCurrencyChange = scannerViewModel::onEditCurrencyChange,
+            onSave = scannerViewModel::onSaveEdit,
+            onClose = scannerViewModel::cerrarModal,
+            blurredBackground = fondo
+        )
+
         null -> ScannerScreen(
             state = scannerState,
             onModeSelect = scannerViewModel::onModeSelect,
@@ -178,7 +209,7 @@ private fun ScannerContent(
             onEscanear = scannerViewModel::escanear,
             onFotoCapturada = scannerViewModel::onFotoCapturada,
             onOpenFullCollection = ratesViewModel::navegarAColeccion,
-            onSavedItemClick = { ratesViewModel.navegarAColeccion() },
+            onSavedItemClick = scannerViewModel::onSavedItemClick,
             onBottomBarSelect = ratesViewModel::onBottomBarSelect
         )
     }

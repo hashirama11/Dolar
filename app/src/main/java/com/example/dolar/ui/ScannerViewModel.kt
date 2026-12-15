@@ -1,6 +1,8 @@
 package com.example.dolar.ui
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.dolar.data.AmountRecognizer
@@ -21,17 +23,22 @@ import com.example.dolar.ui.model.ScannerModal
 import com.example.dolar.ui.model.ScannerUiState
 import com.google.mlkit.vision.common.InputImage
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.UUID
 import javax.inject.Inject
 
 /** Estado del escáner (cámara/modo), conversión instantánea y colección local de productos. */
 @HiltViewModel
 class ScannerViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val productsRepository: ScannedProductsRepository,
     private val locationResolver: LocationResolver,
     private val convertAmountUseCase: ConvertAmountUseCase,
@@ -64,6 +71,109 @@ class ScannerViewModel @Inject constructor(
             cargarColeccion()
         }
     }
+
+    // ---------- Detalle + edición de un item guardado ----------
+
+    fun onSavedItemClick(item: ScannedProductItemUi) {
+        _state.value = _state.value.copy(
+            modal = ScannerModal.PRODUCT_DETAIL,
+            detalleItem = item,
+            detallePhoto = null
+        )
+        cargarFoto(item)
+    }
+
+    fun onEditItem() {
+        val item = _state.value.detalleItem ?: return
+        _state.value = _state.value.copy(
+            modal = ScannerModal.PRODUCT_EDIT,
+            editTitle = item.title,
+            editPrice = montoTexto(item.originalAmount),
+            editCurrency = Moneda.entries.firstOrNull { it.name == item.originalCurrency } ?: Moneda.USD,
+            editConversionPreview = ""
+        )
+        recalcularEdit()
+    }
+
+    fun onEditTitleChange(texto: String) {
+        _state.value = _state.value.copy(editTitle = texto)
+    }
+
+    fun onEditPriceChange(texto: String) {
+        _state.value = _state.value.copy(editPrice = texto)
+        recalcularEdit()
+    }
+
+    fun onEditCurrencyChange(moneda: Moneda) {
+        _state.value = _state.value.copy(editCurrency = moneda)
+        recalcularEdit()
+    }
+
+    private fun recalcularEdit() {
+        val s = _state.value
+        val moneda = s.editCurrency ?: return
+        val precio = AmountParser.parse(s.editPrice)
+        viewModelScope.launch {
+            val preview = if (precio == null) "" else {
+                val (bs, _, fuente) = convertirABs(precio, moneda)
+                "${formatValor(bs)} Bs · $fuente"
+            }
+            _state.value = _state.value.copy(editConversionPreview = preview)
+        }
+    }
+
+    fun onSaveEdit() {
+        val s = _state.value
+        val item = s.detalleItem ?: return
+        val moneda = s.editCurrency ?: return
+        val precio = AmountParser.parse(s.editPrice) ?: return
+        viewModelScope.launch {
+            val (bs, rate, fuente) = convertirABs(precio, moneda)
+            val record = ScannedProductRecord(
+                id = item.id,
+                title = s.editTitle,
+                photoRelativePath = item.photoPath,
+                originalAmount = precio,
+                originalCurrency = moneda.name,
+                convertedAmountBs = bs,
+                appliedRateValue = rate,
+                appliedRateSource = fuente,
+                capturedAtEpochMillis = item.capturedAtEpochMillis,
+                locationLabel = item.locationLabel,
+                latitude = null,
+                longitude = null
+            )
+            productsRepository.save(record, null)
+            _state.value = _state.value.copy(modal = null, detalleItem = null, detallePhoto = null)
+            cargarColeccion()
+        }
+    }
+
+    fun onDeleteDetalle() {
+        val item = _state.value.detalleItem ?: return
+        viewModelScope.launch {
+            productsRepository.delete(item.id)
+            _state.value = _state.value.copy(modal = null, detalleItem = null, detallePhoto = null)
+            cargarColeccion()
+        }
+    }
+
+    private fun cargarFoto(item: ScannedProductItemUi) {
+        val path = item.photoPath ?: return
+        viewModelScope.launch {
+            val bmp = withContext(Dispatchers.IO) {
+                runCatching {
+                    BitmapFactory.decodeFile(File(context.filesDir, path).absolutePath)
+                }.getOrNull()
+            }
+            if (_state.value.detalleItem?.id == item.id) {
+                _state.value = _state.value.copy(detallePhoto = bmp)
+            }
+        }
+    }
+
+    private fun montoTexto(v: Double): String =
+        if (v == v.toLong().toDouble()) v.toLong().toString() else v.toString()
 
     // ---------- Cámara / modo ----------
 
@@ -203,7 +313,7 @@ class ScannerViewModel @Inject constructor(
     }
 
     fun cerrarModal() {
-        _state.value = _state.value.copy(modal = null)
+        _state.value = _state.value.copy(modal = null, detalleItem = null, detallePhoto = null)
     }
 
     // ---------- interno ----------
@@ -233,6 +343,9 @@ class ScannerViewModel @Inject constructor(
         id = r.id,
         title = r.title,
         photoPath = r.photoRelativePath,
+        originalAmount = r.originalAmount,
+        originalCurrency = r.originalCurrency,
+        capturedAtEpochMillis = r.capturedAtEpochMillis,
         originalPriceText = "${formatValor(r.originalAmount)} ${simboloMoneda(r.originalCurrency)}",
         convertedPriceText = "${formatValor(r.convertedAmountBs)} Bs",
         appliedRateNote = if (r.appliedRateValue != null) {

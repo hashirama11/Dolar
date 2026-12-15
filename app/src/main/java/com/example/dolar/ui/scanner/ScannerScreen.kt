@@ -251,29 +251,28 @@ fun ScannerScreen(
                 if (state.hasCameraPermission) {
                     AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.76f)
-                            .height(150.dp)
-                            .clip(MaterialTheme.shapes.medium)
-                            .background(ColdPalette.CyanGlowSoft.copy(alpha = 0.14f))
-                            .border(2.dp, ext.highlightAccent, MaterialTheme.shapes.medium),
-                        contentAlignment = Alignment.BottomCenter
-                    ) {
-                        Text(
-                            text = if (state.captureMode == ScannerCaptureMode.RATE_SCAN) {
-                                "Alinea la tasa o monto dentro del marco"
-                            } else {
-                                "Encuadra el producto y pulsa capturar"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ext.primaryText,
+                    // Marco guía solo en modo Capturar Tasa (en foto no tiene sentido)
+                    if (state.captureMode == ScannerCaptureMode.RATE_SCAN) {
+                        Box(
                             modifier = Modifier
-                                .padding(bottom = 8.dp)
-                                .clip(MaterialTheme.shapes.small)
-                                .background(ColdPalette.AbyssNavy.copy(alpha = 0.78f))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
+                                .fillMaxWidth(0.76f)
+                                .height(150.dp)
+                                .clip(MaterialTheme.shapes.medium)
+                                .background(ColdPalette.CyanGlowSoft.copy(alpha = 0.14f))
+                                .border(2.dp, ext.highlightAccent, MaterialTheme.shapes.medium),
+                            contentAlignment = Alignment.BottomCenter
+                        ) {
+                            Text(
+                                text = "Alinea la tasa o monto dentro del marco",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ext.primaryText,
+                                modifier = Modifier
+                                    .padding(bottom = 8.dp)
+                                    .clip(MaterialTheme.shapes.small)
+                                    .background(ColdPalette.AbyssNavy.copy(alpha = 0.78f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 } else {
                     Column(
@@ -504,6 +503,7 @@ private fun SavedProductMiniCard(item: ScannedProductItemUi, onClick: () -> Unit
 fun SavedProductsCollectionScreen(
     items: List<ScannedProductItemUi>,
     onBack: () -> Unit,
+    onItemClick: (ScannedProductItemUi) -> Unit,
     onDeleteItem: (String) -> Unit,
     onBottomBarSelect: (BottomBarDestination) -> Unit,
     modifier: Modifier = Modifier
@@ -554,7 +554,9 @@ fun SavedProductsCollectionScreen(
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
                         .border(1.dp, ColdPalette.GlacialBorder, MaterialTheme.shapes.medium)
+                        .clickable { onItemClick(item) }
                 ) {
                     Row(
                         modifier = Modifier

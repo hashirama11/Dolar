@@ -1,5 +1,7 @@
 package com.example.dolar.ui.modals
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,11 +9,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -21,10 +31,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dolar.ui.model.AutoConversionItemUi
 import com.example.dolar.ui.model.Moneda
+import com.example.dolar.ui.model.ScannedProductItemUi
 import com.example.dolar.ui.theme.ColdPalette
 import com.example.dolar.ui.theme.LocalColdExtendedColors
 
@@ -251,6 +264,208 @@ fun ModalProductCaptureSave(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
+            }
+        }
+    }
+}
+
+// [MODAL DE DETALLE DE PRODUCTO GUARDADO: FOTO + INFO + EDITAR/ELIMINAR]
+@Composable
+fun ModalProductDetail(
+    item: ScannedProductItemUi,
+    photo: Bitmap?,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onClose: () -> Unit,
+    blurredBackground: @Composable () -> Unit
+) {
+    val ext = LocalColdExtendedColors.current
+
+    ColdModalFrame(
+        headerTag = "DETALLE DE PRODUCTO",
+        onDismiss = onClose,
+        blurredBackground = blurredBackground
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(160.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(ColdPalette.IceSurface)
+                    .border(1.dp, ColdPalette.GlacialBorder, MaterialTheme.shapes.medium),
+                contentAlignment = Alignment.Center
+            ) {
+                if (photo != null) {
+                    Image(
+                        bitmap = photo.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text(
+                        text = "Sin fotografía",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ext.secondaryText
+                    )
+                }
+            }
+
+            Text(
+                text = item.title.ifBlank { "Producto capturado" },
+                style = MaterialTheme.typography.titleMedium,
+                color = ext.primaryText
+            )
+
+            Text(
+                text = "${item.originalPriceText}  →  ${item.convertedPriceText}",
+                style = MaterialTheme.typography.titleMedium,
+                color = ext.referenceAccent,
+                fontWeight = FontWeight.Bold
+            )
+
+            Text(
+                text = "${item.appliedRateNote} • ${item.capturedAtText}",
+                style = MaterialTheme.typography.labelSmall,
+                color = ext.secondaryText
+            )
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.LocationOn,
+                    contentDescription = null,
+                    tint = ext.highlightAccent,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = item.locationLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ext.secondaryText
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onEdit,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ext.highlightAccent,
+                        contentColor = ColdPalette.AbyssNavy
+                    ),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Editar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = onDelete,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ColdPalette.PetrolBand,
+                        contentColor = ext.primaryText
+                    ),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = "Eliminar",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Eliminar", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+    }
+}
+
+// [MODAL DE EDICIÓN DE PRODUCTO GUARDADO]
+@Composable
+fun ModalProductEdit(
+    title: String,
+    price: String,
+    currency: Moneda?,
+    conversionPreview: String,
+    onTitleChange: (String) -> Unit,
+    onPriceChange: (String) -> Unit,
+    onCurrencyChange: (Moneda) -> Unit,
+    onSave: () -> Unit,
+    onClose: () -> Unit,
+    blurredBackground: @Composable () -> Unit
+) {
+    val ext = LocalColdExtendedColors.current
+
+    ColdModalFrame(
+        headerTag = "EDITAR PRODUCTO",
+        onDismiss = onClose,
+        blurredBackground = blurredBackground
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedTextField(
+                value = title,
+                onValueChange = onTitleChange,
+                singleLine = true,
+                placeholder = { Text("Nombre o nota del producto", color = ext.secondaryText) },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = ext.primaryText),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = ext.highlightAccent,
+                    unfocusedBorderColor = ColdPalette.GlacialBorder,
+                    focusedContainerColor = ColdPalette.IceSurface,
+                    unfocusedContainerColor = ColdPalette.IceSurface
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+                value = price,
+                onValueChange = onPriceChange,
+                singleLine = true,
+                placeholder = { Text("Precio (ej. 14.50)", color = ext.secondaryText) },
+                textStyle = MaterialTheme.typography.titleMedium.copy(color = ext.primaryText),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = ext.highlightAccent,
+                    unfocusedBorderColor = ColdPalette.GlacialBorder,
+                    focusedContainerColor = ColdPalette.IceSurface,
+                    unfocusedContainerColor = ColdPalette.IceSurface
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            CurrencySelector(selected = currency, onSelect = onCurrencyChange)
+
+            Surface(
+                color = ColdPalette.PetrolBand,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Conversión: ${conversionPreview.ifBlank { "—" }}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ext.referenceAccent,
+                    modifier = Modifier.padding(10.dp)
+                )
+            }
+
+            Button(
+                onClick = onSave,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ext.highlightAccent,
+                    contentColor = ColdPalette.AbyssNavy
+                ),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Guardar cambios", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
         }
     }

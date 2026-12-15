@@ -6,13 +6,16 @@ import android.graphics.Bitmap
 enum class ScannerCaptureMode { RATE_SCAN, PRODUCT_CAPTURE }
 
 /** Modal superpuesto activo dentro de la vista de escáner. */
-enum class ScannerModal { SCAN_RATE, PRODUCT_CAPTURE }
+enum class ScannerModal { SCAN_RATE, PRODUCT_CAPTURE, PRODUCT_DETAIL, PRODUCT_EDIT }
 
 /** Producto guardado, listo para mostrar en la tira y en la colección. */
 data class ScannedProductItemUi(
     val id: String,
     val title: String,
     val photoPath: String?,
+    val originalAmount: Double,
+    val originalCurrency: String,
+    val capturedAtEpochMillis: Long,
     val originalPriceText: String,
     val convertedPriceText: String,
     val appliedRateNote: String,
@@ -33,12 +36,19 @@ data class ScannerUiState(
     val scanAmount: String = "",
     val scanCurrency: Moneda? = null,
     val scanConversions: List<AutoConversionItemUi> = emptyList(),
-    // ModalProductCapture (guardar producto)
+    // ModalProductCapture (guardar producto nuevo)
     val productPhoto: Bitmap? = null,
     val productTitle: String = "",
     val productPrice: String = "",
     val productCurrency: Moneda? = null,
     val productConversionPreview: String = "",
     val productLocation: String = "Ubicación no disponible",
-    val productCapturedAt: Long = 0L
+    val productCapturedAt: Long = 0L,
+    // Detalle + edición de un item guardado
+    val detalleItem: ScannedProductItemUi? = null,
+    val detallePhoto: Bitmap? = null,
+    val editTitle: String = "",
+    val editPrice: String = "",
+    val editCurrency: Moneda? = null,
+    val editConversionPreview: String = ""
 )
