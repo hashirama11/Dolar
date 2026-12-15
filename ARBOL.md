@@ -1,8 +1,8 @@
 # ARBOL.md — Proyecto `dolar`
 
-App Android (Kotlin) de tasas de Venezuela, 100 % offline. Backend listo; **UI pendiente de rehacer**.
+App Android (Kotlin) de tasas de Venezuela, 100 % offline. Backend listo; **UI reimplementada en Compose (MVVM)**.
 Fuentes: `ve.dolarapi.com` (dólar/euro oficial y paralelo) y `usdt.com.ve` (P2P + BCV).
-Arquitectura: Repository + Hilt + DataStore.
+Arquitectura: Repository + Hilt + DataStore + **MVVM (UI-State hoisting)**.
 
 ## Árbol
 
@@ -10,16 +10,17 @@ Arquitectura: Repository + Hilt + DataStore.
 dolar/
 ├─ app/src/main/java/com/example/dolar/
 │  ├─ DolarApplication.kt        — Entry @HiltAndroidApp
-│  ├─ MainActivity.kt            — Placeholder vacío (UI se rehará)
+│  ├─ MainActivity.kt            — Monta AppRoot (setContent)
 │  ├─ di/
 │  │  ├─ NetworkModule.kt        — Json/OkHttp(timeouts) + 2 Retrofit (@Named) + 2 services
 │  │  ├─ DataStoreModule.kt      — DataStore<Preferences> ("rates")
 │  │  ├─ RecognitionModule.kt    — TextRecognizer (ML Kit) + AmountRecognizer
-│  │  └─ RepositoryModule.kt     — @Binds de repos + RatesSnapshotProvider
+│  │  └─ RepositoryModule.kt     — @Binds de repos + RatesSnapshotProvider + FavoriteRateRepository
 │  ├─ domain/
-│  │  ├─ RateRepository.kt       — Interfaz agregadora (contrato)
+│  │  ├─ RateRepository.kt       — Interfaz agregadora (contrato, sin uso directo)
 │  │  ├─ DolarApiRepository.kt   — estado + oficial/paralelo (dólar y euro), force
 │  │  ├─ UsdtComRepository.kt    — P2P usdt.com.ve
+│  │  ├─ FavoriteRateRepository.kt — Persistencia de la tasa favorita (TasaHero)
 │  │  ├─ RatesSnapshotProvider.kt— Tasas persistidas (interfaz)
 │  │  ├─ BrechaCalculator.kt     — Brecha local ((valor-base)/base)*100
 │  │  ├─ Conversion.kt           — Currency{VES,USD,EUR}, RateSource, Conversion, ConversionRates
@@ -29,27 +30,43 @@ dolar/
 │  │  ├─ SourceUnavailableException.kt — Excepciones con booleano isAvailable
 │  │  ├─ dolarapi/               — DolarApiService + DolarApiStatus + DolarApiRate
 │  │  └─ usdtcom/                — UsdtApiService + DTOs usdt
-│  └─ data/
-│     ├─ RateRepositoryImpl.kt   — Agregador (delega en P2P)
-│     ├─ DolarApiRepositoryImpl.kt — Oficial (1/día) + paralelo (5 min) + fallback offline
-│     ├─ UsdtComRepositoryImpl.kt  — P2P + fallback offline
-│     ├─ LocalRatesStore.kt      — DataStore: oficial (1+día) y actual+anterior (P2P/paralelo)
-│     ├─ PersistedRatesSnapshotProvider.kt — Lee tasas persistidas (sin red)
-│     ├─ AmountRecognizer.kt     — Imagen → monto (interfaz)
-│     └─ MlKitAmountRecognizer.kt — ML Kit v2 bundled (on-device) + AmountParser
-├─ app/build.gradle.kts          — AGP 9.5.3, Kotlin 2.2.10, Hilt/KSP/DataStore/MLKit/CameraX
+│  ├─ data/
+│  │  ├─ RateRepositoryImpl.kt   — Agregador (delega en P2P)
+│  │  ├─ DolarApiRepositoryImpl.kt — Oficial (1/día) + paralelo (5 min) + fallback offline
+│  │  ├─ UsdtComRepositoryImpl.kt  — P2P + fallback offline
+│  │  ├─ FavoriteRateRepositoryImpl.kt — tasaHeroId vía LocalRatesStore
+│  │  ├─ LocalRatesStore.kt      — DataStore: oficial (1+día), actual+anterior (P2P/paralelo), tasaHeroId
+│  │  ├─ PersistedRatesSnapshotProvider.kt — Lee tasas persistidas (sin red)
+│  │  ├─ AmountRecognizer.kt     — Imagen → monto (interfaz)
+│  │  └─ MlKitAmountRecognizer.kt — ML Kit v2 bundled (on-device) + AmountParser
+│  └─ ui/                        — Capa Compose (MVVM, paleta fría)
+│     ├─ RatesViewModel.kt       — @HiltViewModel: fases 0/1/2, conversión, navegación
+│     ├─ model/
+│     │  ├─ Moneda.kt            — Catálogo USD/EUR/USDT (currency + fuentes)
+│     │  ├─ TasaHeroId.kt        — Catálogo 5 tasas-fuente + reader de ConversionRates
+│     │  ├─ FaseApp.kt           — FALLING/SETTLED/MODAL_AA/MODAL_BB/CALCULADORA/ESCANER
+│     │  ├─ UiModels.kt          — Hero/RateRow/FavoriteOption/Detail/Conversion UI models
+│     │  └─ RatesUiState.kt      — Estado raíz inmutable (UI-State hoisting)
+│     ├─ mappers/UiMappers.kt    — Mapeo puro dominio ↔ UI (hero, filas, detalle, conversión)
+│     ├─ navigation/AppRoot.kt   — Host de navegación + modales + estado vacío
+│     ├─ home/MainRatesScreen.kt — ComposeA (2/3→1/3) + ComposeB + ComposeC + caída + nestedScroll
+│     ├─ calculator/CalculatorScreen.kt — ComposeD + panel conversión (punto+coma)
+│     ├─ modals/ColdRateModals.kt — ModalAa (favorita) + ModalBb (detalle) + blur API31+
+│     ├─ scanner/ScannerScreen.kt — CameraX + OCR → inyecta monto en ComposeD
+│     └─ theme/ColdRatesTheme.kt — Paleta fría, ColorScheme, tokens, tipografía, formas
+├─ app/build.gradle.kts          — AGP 9.5.3, Kotlin 2.2.10, Hilt/KSP/DataStore/MLKit/CameraX/Compose
 └─ gradle/libs.versions.toml     — Catálogo de versiones
 ```
 
 ## Estado
 
 - **Backend completo**: endpoints (DolarApi + usdt), persistencia, conversión, brecha y OCR.
-- **UI eliminada** (se rehará por completo desde cero).
-- Scheduler de cadencia (60s/5min/diario) y la capa Compose: pendientes de reconstruir.
+- **UI implementada** (Compose, MVVM): caída inicial, ComposeA/B/C, modales Aa/Bb, calculadora y escáner.
+- **Sondeo** en el ViewModel: tick 60 s con ventanas (P2P 60 s, paralelo 5 min, oficial diario).
 
 ## Deuda conocida
 
 1. Retrofit `*ApiService` en `domain/*/` (filtración de capa).
-2. `RateRepository`/`RateRepositoryImpl` quedan sin uso directo.
-3. UI ausente: `MainActivity` es un placeholder vacío.
-4. `README.md` desactualizado. Tests solo plantilla.
+2. `RateRepository`/`RateRepositoryImpl` quedan sin uso directo (el VM usa los repos por fuente).
+3. `README.md` desactualizado. Tests solo plantilla.
+4. El coordinador de cadencia (60 s/5 min/diario) vive en el ViewModel; no hay un scheduler de dominio.

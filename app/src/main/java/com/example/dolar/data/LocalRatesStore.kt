@@ -36,6 +36,8 @@ class LocalRatesStore @Inject constructor(
 
         val p2pCurrent = stringPreferencesKey("p2p_current")
         val p2pPrevious = stringPreferencesKey("p2p_previous")
+
+        val tasaHeroId = stringPreferencesKey("tasa_hero_id")
     }
 
     // ---------- Oficial (consulta una vez al día) ----------
@@ -102,6 +104,17 @@ class LocalRatesStore @Inject constructor(
         dataStore.data.first()[Keys.p2pCurrent]?.let { raw ->
             runCatching { json.decodeFromString(UsdtRatesResponse.serializer(), raw) }.getOrNull()
         }
+
+    // ---------- Tasa favorita (id del catálogo UI) ----------
+
+    suspend fun saveTasaHeroId(id: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.tasaHeroId] = id
+        }
+    }
+
+    suspend fun readTasaHeroId(): String? =
+        dataStore.data.first()[Keys.tasaHeroId]
 
     // ---------- interno ----------
 
