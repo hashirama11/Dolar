@@ -20,7 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.dolar.ui.home.ComposeCBottomBar
 import com.example.dolar.ui.model.AutoConversionItemUi
 import com.example.dolar.ui.model.BottomBarDestination
@@ -175,10 +177,13 @@ fun AutomaticConversionPanel(
                                 )
                                 Text(
                                     text = item.convertedAmount,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = adaptiveAmountFontSize(item.convertedAmount)
+                                    ),
                                     color = amountColor,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
+                                    maxLines = 2,
+                                    softWrap = true,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (item.rateNote != null) {
@@ -199,8 +204,18 @@ fun AutomaticConversionPanel(
     }
 }
 
-// [PIEZA COMPOSE D (~70%)]
-// Propósito: Proveer teclas de moneda ($, €, USDT) y teclado numérico en azul frío.
+// [FUENTE ADAPTATIVA PARA MONTOS]
+// Propósito: Reducir el tamaño del monto convertido de forma proporcional a su longitud,
+// para que montos grandes no desborden las tarjetas del panel.
+private fun adaptiveAmountFontSize(text: String): TextUnit = when {
+    text.length >= 20 -> 12.sp
+    text.length >= 15 -> 14.sp
+    text.length >= 10 -> 16.sp
+    else -> 18.sp
+}
+
+// [PIEZA COMPOSE D (~60%)]
+// Propósito: Proveer teclas de moneda (Bs, $, €, USDT) y teclado numérico en azul frío, compacto.
 // Conecta con: La entrada numérica y selección de divisa de la calculadora.
 @Composable
 fun ComposeDKeypad(
@@ -215,7 +230,7 @@ fun ComposeDKeypad(
 
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         // Fila de teclas de moneda: $, €, USDT
         Row(
@@ -235,7 +250,7 @@ fun ComposeDKeypad(
                         .background(bg)
                         .border(1.5.dp, borderColor, MaterialTheme.shapes.medium)
                         .clickable { onCurrencyPress(currency) }
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -296,7 +311,7 @@ fun ComposeDKeypad(
                     .background(ColdPalette.IceSurface)
                     .border(1.dp, ColdPalette.GlacialBorder, MaterialTheme.shapes.medium)
                     .clickable(onClick = onBackspacePress)
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -312,7 +327,7 @@ fun ComposeDKeypad(
                     .background(ColdPalette.IceSurface)
                     .border(1.dp, ColdPalette.GlacialBorder, MaterialTheme.shapes.medium)
                     .clickable(onClick = onClearPress)
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

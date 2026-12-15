@@ -74,8 +74,8 @@ data class ColdExtendedColors(
     val heroMinFraction: Float = 1f / 3f,
     val heroInitialFraction: Float = 2f / 3f,
     val modalScreenFraction: Float = 0.75f,
-    val calculatorKeypadFraction: Float = 0.70f,
-    val calculatorSummaryFraction: Float = 0.30f,
+    val calculatorKeypadFraction: Float = 0.60f,
+    val calculatorSummaryFraction: Float = 0.40f,
     val modalBlurRadius: Dp = 18.dp
 )
 
