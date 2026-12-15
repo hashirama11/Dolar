@@ -444,6 +444,8 @@ fun ModalProductEdit(
     price: String,
     currency: Moneda?,
     conversionPreview: String,
+    photoPreviewSlot: @Composable () -> Unit,
+    onPickPhoto: () -> Unit,
     onTitleChange: (String) -> Unit,
     onPriceChange: (String) -> Unit,
     onCurrencyChange: (Moneda) -> Unit,
@@ -462,6 +464,35 @@ fun ModalProductEdit(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(120.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(ColdPalette.IceSurface)
+                    .border(1.dp, ColdPalette.GlacialBorder, MaterialTheme.shapes.medium),
+                contentAlignment = Alignment.Center
+            ) {
+                photoPreviewSlot()
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.small)
+                    .background(ColdPalette.PetrolBand)
+                    .border(1.dp, ColdPalette.GlacialBorder, MaterialTheme.shapes.small)
+                    .clickable(onClick = onPickPhoto)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Cambiar foto",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ext.primaryText,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
             OutlinedTextField(
                 value = title,
                 onValueChange = onTitleChange,

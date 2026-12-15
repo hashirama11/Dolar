@@ -3,6 +3,7 @@ package com.example.dolar.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.dolar.data.AmountRecognizer
@@ -91,9 +92,26 @@ class ScannerViewModel @Inject constructor(
             editTitle = item.title,
             editPrice = montoTexto(item.originalAmount),
             editCurrency = Moneda.entries.firstOrNull { it.name == item.originalCurrency } ?: Moneda.USD,
-            editConversionPreview = ""
+            editConversionPreview = "",
+            editPhoto = null
         )
         recalcularEdit()
+    }
+
+    /** Recibe el Uri elegido en el PhotoPicker y lo carga como nueva foto de edición. */
+    fun onEditPhotoSelected(uri: Uri) {
+        viewModelScope.launch {
+            val bmp = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        BitmapFactory.decodeStream(input)
+                    }
+                }.getOrNull()
+            }
+            if (bmp != null) {
+                _state.value = _state.value.copy(editPhoto = bmp)
+            }
+        }
     }
 
     fun onEditTitleChange(texto: String) {
@@ -130,6 +148,12 @@ class ScannerViewModel @Inject constructor(
         val precio = AmountParser.parse(s.editPrice) ?: return
         viewModelScope.launch {
             val (usd, rate, fuente) = convertirAUsd(precio, moneda)
+            val jpeg = s.editPhoto?.let { bmp ->
+                ByteArrayOutputStream().use { out ->
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                    out.toByteArray()
+                }
+            }
             val record = ScannedProductRecord(
                 id = item.id,
                 title = s.editTitle,
@@ -144,8 +168,13 @@ class ScannerViewModel @Inject constructor(
                 latitude = null,
                 longitude = null
             )
-            productsRepository.save(record, null)
-            _state.value = _state.value.copy(modal = null, detalleItem = null, detallePhoto = null)
+            productsRepository.save(record, jpeg)
+            _state.value = _state.value.copy(
+                modal = null,
+                detalleItem = null,
+                detallePhoto = null,
+                editPhoto = null
+            )
             cargarColeccion()
         }
     }

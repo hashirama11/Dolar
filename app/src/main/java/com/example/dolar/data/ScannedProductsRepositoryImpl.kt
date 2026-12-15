@@ -36,6 +36,10 @@ class ScannedProductsRepositoryImpl @Inject constructor(
             var photoPath: String? = record.photoRelativePath
 
             if (photoJpeg != null) {
+                // Reemplaza la foto: borra la anterior para no dejar huérfanos.
+                record.photoRelativePath?.let { rel ->
+                    runCatching { File(context.filesDir, rel).delete() }
+                }
                 val fileName = "prod_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}.jpg"
                 File(productsDir, fileName).writeBytes(photoJpeg)
                 photoPath = "scanned_products/$fileName"

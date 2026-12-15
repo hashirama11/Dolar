@@ -52,5 +52,6 @@ data class ScannerUiState(
     val editTitle: String = "",
     val editPrice: String = "",
     val editCurrency: Moneda? = null,
-    val editConversionPreview: String = ""
+    val editConversionPreview: String = "",
+    val editPhoto: Bitmap? = null
 )

@@ -1,5 +1,8 @@
 package com.example.dolar.ui.navigation
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -11,10 +14,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -51,8 +56,6 @@ import com.example.dolar.ui.theme.ColdRatesTheme
 import com.example.dolar.ui.theme.LocalColdExtendedColors
 
 // [RAÍZ DE LA APP]
-// Propósito: Orquestar la navegación de primer nivel según FaseApp, los modales y el estado global.
-// Conecta con: RatesViewModel (tasas), ScannerViewModel (escáner + colección) y todas las pantallas.
 @Composable
 fun AppRoot(
     viewModel: RatesViewModel = hiltViewModel(),
@@ -61,6 +64,15 @@ fun AppRoot(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scannerState by scannerViewModel.state.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    val pickPhotoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri -> uri?.let(scannerViewModel::onEditPhotoSelected) }
+    val onPickPhoto = {
+        pickPhotoLauncher.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -72,6 +84,13 @@ fun AppRoot(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Al salir del escáner/colección, limpia cualquier modal pendiente (evita "pegado").
+    LaunchedEffect(state.fase) {
+        if (state.fase != FaseApp.ESCANER && state.fase != FaseApp.COLECCION) {
+            scannerViewModel.cerrarModal()
+        }
     }
 
     ColdRatesTheme {
@@ -113,17 +132,11 @@ fun AppRoot(
             }
 
             FaseApp.ESCANER -> ColdScreenFrame {
-                ScannerContent(scannerState, scannerViewModel, viewModel)
+                ScannerContent(scannerState, scannerViewModel, viewModel, onPickPhoto)
             }
 
             FaseApp.COLECCION -> ColdScreenFrame {
-                SavedProductsCollectionScreen(
-                    items = scannerState.allItems,
-                    onBack = viewModel::volverAlEscaner,
-                    onItemClick = scannerViewModel::onSavedItemClick,
-                    onDeleteItem = scannerViewModel::onDeleteItem,
-                    onBottomBarSelect = viewModel::onBottomBarSelect
-                )
+                ColeccionContent(scannerState, scannerViewModel, viewModel, onPickPhoto)
             }
 
             FaseApp.FALLING, FaseApp.SETTLED -> HomeContent(state, viewModel, showBottomBar = true)
@@ -136,7 +149,8 @@ fun AppRoot(
 private fun ScannerContent(
     scannerState: ScannerUiState,
     scannerViewModel: ScannerViewModel,
-    ratesViewModel: RatesViewModel
+    ratesViewModel: RatesViewModel,
+    onPickPhoto: () -> Unit
 ) {
     val fondo: @Composable () -> Unit = {
         Box(modifier = Modifier.fillMaxSize().background(ColdPalette.AbyssNavy))
@@ -177,29 +191,9 @@ private fun ScannerContent(
             blurredBackground = fondo
         )
 
-        ScannerModal.PRODUCT_DETAIL -> scannerState.detalleItem?.let { item ->
-            ModalProductDetail(
-                item = item,
-                photo = scannerState.detallePhoto,
-                onEdit = scannerViewModel::onEditItem,
-                onDelete = scannerViewModel::onDeleteDetalle,
-                onClose = scannerViewModel::cerrarModal,
-                blurredBackground = fondo
-            )
-        }
+        ScannerModal.PRODUCT_DETAIL -> ProductDetailModal(scannerState, scannerViewModel, fondo)
 
-        ScannerModal.PRODUCT_EDIT -> ModalProductEdit(
-            title = scannerState.editTitle,
-            price = scannerState.editPrice,
-            currency = scannerState.editCurrency,
-            conversionPreview = scannerState.editConversionPreview,
-            onTitleChange = scannerViewModel::onEditTitleChange,
-            onPriceChange = scannerViewModel::onEditPriceChange,
-            onCurrencyChange = scannerViewModel::onEditCurrencyChange,
-            onSave = scannerViewModel::onSaveEdit,
-            onClose = scannerViewModel::cerrarModal,
-            blurredBackground = fondo
-        )
+        ScannerModal.PRODUCT_EDIT -> ProductEditModal(scannerState, scannerViewModel, onPickPhoto, fondo)
 
         null -> ScannerScreen(
             state = scannerState,
@@ -213,6 +207,92 @@ private fun ScannerContent(
             onBottomBarSelect = ratesViewModel::onBottomBarSelect
         )
     }
+}
+
+// [CONTENIDO DE LA COLECCIÓN + DETALLE/EDICIÓN]
+@Composable
+private fun ColeccionContent(
+    scannerState: ScannerUiState,
+    scannerViewModel: ScannerViewModel,
+    ratesViewModel: RatesViewModel,
+    onPickPhoto: () -> Unit
+) {
+    val fondo: @Composable () -> Unit = {
+        Box(modifier = Modifier.fillMaxSize().background(ColdPalette.AbyssNavy))
+    }
+
+    when (scannerState.modal) {
+        ScannerModal.PRODUCT_DETAIL -> ProductDetailModal(scannerState, scannerViewModel, fondo)
+
+        ScannerModal.PRODUCT_EDIT -> ProductEditModal(scannerState, scannerViewModel, onPickPhoto, fondo)
+
+        else -> SavedProductsCollectionScreen(
+            items = scannerState.allItems,
+            onBack = ratesViewModel::volverAlEscaner,
+            onItemClick = scannerViewModel::onSavedItemClick,
+            onDeleteItem = scannerViewModel::onDeleteItem,
+            onBottomBarSelect = ratesViewModel::onBottomBarSelect
+        )
+    }
+}
+
+@Composable
+private fun ProductDetailModal(
+    scannerState: ScannerUiState,
+    scannerViewModel: ScannerViewModel,
+    fondo: @Composable () -> Unit
+) {
+    scannerState.detalleItem?.let { item ->
+        ModalProductDetail(
+            item = item,
+            photo = scannerState.detallePhoto,
+            onEdit = scannerViewModel::onEditItem,
+            onDelete = scannerViewModel::onDeleteDetalle,
+            onClose = scannerViewModel::cerrarModal,
+            blurredBackground = fondo
+        )
+    }
+}
+
+@Composable
+private fun ProductEditModal(
+    scannerState: ScannerUiState,
+    scannerViewModel: ScannerViewModel,
+    onPickPhoto: () -> Unit,
+    fondo: @Composable () -> Unit
+) {
+    val ext = LocalColdExtendedColors.current
+
+    ModalProductEdit(
+        title = scannerState.editTitle,
+        price = scannerState.editPrice,
+        currency = scannerState.editCurrency,
+        conversionPreview = scannerState.editConversionPreview,
+        photoPreviewSlot = {
+            val bmp = scannerState.editPhoto ?: scannerState.detallePhoto
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Text(
+                    text = "Sin fotografía",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ext.secondaryText
+                )
+            }
+        },
+        onPickPhoto = onPickPhoto,
+        onTitleChange = scannerViewModel::onEditTitleChange,
+        onPriceChange = scannerViewModel::onEditPriceChange,
+        onCurrencyChange = scannerViewModel::onEditCurrencyChange,
+        onSave = scannerViewModel::onSaveEdit,
+        onClose = scannerViewModel::cerrarModal,
+        blurredBackground = fondo
+    )
 }
 
 // [CONTENIDO DE INICIO]
