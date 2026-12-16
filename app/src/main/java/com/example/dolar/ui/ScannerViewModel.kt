@@ -7,7 +7,6 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.dolar.data.AmountRecognizer
-import com.example.dolar.data.HandwrittenDigitRecognizer
 import com.example.dolar.domain.AmountParser
 import com.example.dolar.domain.ConvertAmountUseCase
 import com.example.dolar.domain.Currency
@@ -24,7 +23,6 @@ import com.example.dolar.ui.model.ScannedProductItemUi
 import com.example.dolar.ui.model.ScannerCaptureMode
 import com.example.dolar.ui.model.ScannerModal
 import com.example.dolar.ui.model.ScannerUiState
-import com.google.mlkit.vision.common.InputImage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -45,8 +43,7 @@ class ScannerViewModel @Inject constructor(
     private val productsRepository: ScannedProductsRepository,
     private val locationResolver: LocationResolver,
     private val convertAmountUseCase: ConvertAmountUseCase,
-    private val amountRecognizer: AmountRecognizer,
-    private val digitRecognizer: HandwrittenDigitRecognizer
+    private val amountRecognizer: AmountRecognizer
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ScannerUiState())
@@ -225,10 +222,7 @@ class ScannerViewModel @Inject constructor(
 
     fun escanear(bitmap: Bitmap) {
         viewModelScope.launch {
-            // 1. TFLite (dígitos manuscritos, si el modelo está y la confianza es alta)
-            val tflite = withContext(Dispatchers.Default) { digitRecognizer.reconocer(bitmap) }
-            // 2. Fallback a ML Kit (OCR de texto)
-            val monto = tflite ?: amountRecognizer.recognize(InputImage.fromBitmap(bitmap, 0))
+            val monto = amountRecognizer.recognize(bitmap)
                 ?: return@launch
 
             val texto = if (monto == monto.toLong().toDouble()) monto.toLong().toString() else monto.toString()

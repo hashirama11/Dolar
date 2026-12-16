@@ -3,7 +3,6 @@ package com.example.dolar.ui
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.dolar.data.AmountRecognizer
 import com.example.dolar.domain.AmountParser
 import com.example.dolar.domain.BrechaCalculator
 import com.example.dolar.domain.ConversionRates
@@ -22,7 +21,6 @@ import com.example.dolar.ui.model.OrigenDato
 import com.example.dolar.ui.model.RatesUiState
 import com.example.dolar.ui.model.TasaHeroId
 import com.example.dolar.ui.model.TasaUI
-import com.google.mlkit.vision.common.InputImage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -49,8 +47,7 @@ class RatesViewModel @Inject constructor(
     private val usdtComRepository: UsdtComRepository,
     private val convertAmountUseCase: ConvertAmountUseCase,
     private val snapshotProvider: RatesSnapshotProvider,
-    private val favoriteRateRepository: FavoriteRateRepository,
-    private val amountRecognizer: AmountRecognizer
+    private val favoriteRateRepository: FavoriteRateRepository
 ) : ViewModel() {
 
     private companion object {
@@ -351,21 +348,6 @@ class RatesViewModel @Inject constructor(
         calculadora = calculadora.copy(moneda = moneda)
         emitir()
         recalcular()
-    }
-
-    fun onMontoEscaneado(monto: Double) {
-        val texto = if (monto == monto.toLong().toDouble()) monto.toLong().toString() else monto.toString()
-        calculadora = calculadora.copy(monto = texto)
-        emitir(FaseApp.CALCULADORA)
-        recalcular()
-    }
-
-    /** Reconoce un monto desde un frame del escáner y, si es válido, salta a la calculadora. */
-    fun escanear(image: InputImage) {
-        viewModelScope.launch {
-            val monto = amountRecognizer.recognize(image)
-            if (monto != null) onMontoEscaneado(monto)
-        }
     }
 
     private fun recalcular() {

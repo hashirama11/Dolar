@@ -43,10 +43,8 @@ dolar/
 │  │  ├─ LocationResolverImpl.kt — FusedLocation + Geocoder (timeout ~3s)
 │  │  ├─ LocalRatesStore.kt      — DataStore: oficial (1+día), actual+anterior (P2P/paralelo), tasaHeroId
 │  │  ├─ PersistedRatesSnapshotProvider.kt — Lee tasas persistidas (sin red)
-│  │  ├─ AmountRecognizer.kt     — Imagen → monto (interfaz)
-│  │  ├─ MlKitAmountRecognizer.kt — ML Kit v2 bundled (on-device) + AmountParser
-│  │  ├─ DigitClassifier.kt      — Clasificador MNIST (28x28 → 0-9) vía TFLite
-│  │  └─ HandwrittenDigitRecognizer.kt — Segmenta + clasifica dígitos manuscritos
+│  │  ├─ AmountRecognizer.kt     — Bitmap binarizado → monto (interfaz)
+│  │  └─ MlKitAmountRecognizer.kt — ML Kit v2 + AmountParser + separador geométrico
 │  └─ ui/                        — Capa Compose (MVVM, paleta fría)
 │     ├─ RatesViewModel.kt       — @HiltViewModel: refresh paralelo, lifecycle, conversión, navegación
 │     ├─ ScannerViewModel.kt     — @HiltViewModel: escáner (modo/cámara) + colección local
@@ -67,8 +65,7 @@ dolar/
 │     ├─ modals/ScannerModals.kt — ModalScanRate + ModalProductCapture (con Moneda)
 │     ├─ scanner/ScannerScreen.kt — Cámara (OCR+foto) + modo + disparador + tira + colección
 │     └─ theme/ColdRatesTheme.kt — Paleta fría, ColorScheme, tokens, tipografía, formas
-├─ app/src/main/assets/mnist.tflite — Modelo MNIST (dígitos manuscritos, TFLite)
-├─ app/build.gradle.kts          — AGP 9.5.3, Kotlin 2.2.10, Hilt/KSP/DataStore/MLKit/CameraX/Compose/TFLite
+├─ app/build.gradle.kts          — AGP 9.5.3, Kotlin 2.2.10, Hilt/KSP/DataStore/MLKit/CameraX/Compose
 └─ gradle/libs.versions.toml     — Catálogo de versiones
 ```
 
